@@ -1,5 +1,5 @@
 import { initial } from "../../../lib/db";
-import { exclusive, testSku } from "../../../lib/store";
+import { previewCatalog, exclusive, testSku } from "../../../lib/store";
 import { loadCatalog } from "../../../lib/store-catalog";
 import { mirrorRates, orderRates } from "../../../lib/pocketbase";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,11 +12,12 @@ let minute = 0,
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (
-    (!demo() && !exclusive()) ||
+    (!demo() && !exclusive() && !previewCatalog()) ||
     !origin ||
-    (origin !== process.env.RCC_ORIGIN &&
-      !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
-    new URL(origin).host !== req.headers.get("host") ||
+    (process.env.RCC_ORIGIN
+      ? origin !== process.env.RCC_ORIGIN
+      : !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+        new URL(origin).host !== req.headers.get("host")) ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return new Response(null, { status: 403 });
@@ -33,7 +34,10 @@ export async function POST(req: NextRequest) {
     const updates: Record<string, string> = {};
     let mirror: ReturnType<typeof orderRates> | undefined;
     const fromStore =
-      exclusive() || input.id === testSku || input.ids?.includes?.(testSku);
+      previewCatalog() ||
+      exclusive() ||
+      input.id === testSku ||
+      input.ids?.includes?.(testSku);
     const snapshot = fromStore ? await loadCatalog(initial()) : null;
     const run = snapshot
       ? <T>(fn: (s: ReturnType<typeof initial>) => T) => fn(snapshot)
@@ -93,7 +97,7 @@ export async function POST(req: NextRequest) {
         updates.basket = token;
         return { cart };
       }
-      check(!exclusive() && !cart[testSku], "Use store checkout");
+      check(demo() && !exclusive() && !cart[testSku], "Use store checkout");
       if (action === "hold") {
         if (!user) {
           const key = randomUUID();

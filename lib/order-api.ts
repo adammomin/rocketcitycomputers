@@ -7,6 +7,7 @@ import {
   storeEnabled,
   environment,
   gateway,
+  paymentsEnabled,
   ownerOf,
   orderInput,
   quoteOrder,
@@ -25,6 +26,13 @@ export async function processOrder(
   req: NextRequest,
   action: "create" | "capture" | "cancel",
 ) {
+  const testPickup =
+    process.env.NODE_ENV !== "production" &&
+    process.env.RCC_STORE_TEST === "1" &&
+    environment() === "sandbox" &&
+    paymentsEnabled();
+  if (!gateway() && action !== "cancel" && !(testPickup && action === "create"))
+    return fail("Checkout is in preview mode.", 503);
   const origin = req.headers.get("origin"),
     env = environment();
   if (

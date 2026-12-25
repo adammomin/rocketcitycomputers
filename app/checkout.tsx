@@ -7,15 +7,26 @@ import { CartLines, send, useBasket } from "./basket";
 import { money, central } from "../lib/catalog";
 import { validZip, states, taxLabel, insuredLabel } from "../lib/rates";
 import { methods, discountFor, totals, type Payment } from "../lib/pricing";
+import { pickup as storePickup } from "../lib/pickup";
 import PickupDetails from "./pickup-details";
-function AddressFields({ prefix }: { prefix: string }) {
+function AddressFields({
+  prefix,
+  estimate = false,
+}: {
+  prefix: string;
+  estimate?: boolean;
+}) {
   return (
     <fieldset className="address-fields">
       <legend>
-        {prefix === "delivery" ? "Shipping Address" : "Billing Address"}
+        {estimate
+          ? "Shipping estimate"
+          : prefix === "delivery"
+            ? "Shipping Address"
+            : "Billing Address"}
       </legend>
       {["name", "street", "city", "state", "zip"].map((k, i) =>
-        prefix === "delivery" && i === 0 ? null : (
+        (estimate && i < 2) || (prefix === "delivery" && i === 0) ? null : (
           <label key={k}>
             {["Full Name", "Street Address", "City", "State", "ZIP"][i]}
             {i === 3 ? (
@@ -54,7 +65,7 @@ export default function Checkout({
   method?: string;
   fulfillment?: string;
 }) {
-  const { subtotal, items, cart, busy: initializing } = useBasket();
+  const { preview, subtotal, items, cart, busy: initializing } = useBasket();
   const [pickup, setPickup] = useState(
     fulfillment === "pickup" ||
       fulfillment === "local_pickup" ||
@@ -78,12 +89,12 @@ export default function Checkout({
     [busy, setBusy] = useState(false);
   const started = useRef(false);
   useEffect(() => {
-    if (connected || !items.length || started.current) return;
+    if (preview || connected || !items.length || started.current) return;
     started.current = true;
     send({ action: "hold" })
       .then(setHold)
       .catch((e) => warn(e.message));
-  }, [connected, items.length]);
+  }, [preview, connected, items.length]);
 
   const [destination, setDestination] = useState({
     state: "",
@@ -109,15 +120,24 @@ export default function Checkout({
       )
     : null;
 
+  const notice = preview && (
+    <p role="status" className="sandbox-note">
+      Online checkout is currently in preview mode while we finalize payment
+      setup. Contact us or select Local Pickup inquiry to reserve an item.
+    </p>
+  );
   if (initializing) return <p role="status">Preparing checkout…</p>;
   if (!items.length)
     return (
-      <p>
-        Your cart is empty.{" "}
-        <Link prefetch={false} href="/shop">
-          Browse inventory
-        </Link>
-      </p>
+      <>
+        {notice}
+        <p>
+          Your cart is empty.{" "}
+          <Link prefetch={false} href="/shop">
+            Browse inventory
+          </Link>
+        </p>
+      </>
     );
 
   const verification = !!cart["RCC-TEST-001"];
@@ -155,7 +175,7 @@ export default function Checkout({
   };
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (busy || !bill) return;
+    if (preview || busy || !bill) return;
     if (connected) {
       if (!pickup || payment !== "cash") return;
       setBusy(true);
@@ -213,39 +233,45 @@ export default function Checkout({
           Edit cart
         </Link>
       </div>
-      <p className="sandbox-note">
-        <LockKeyhole size={17} />{" "}
-        {live
-          ? "Live checkout · Real payments"
-          : connected
-            ? "PayPal Sandbox · Use fictional details"
-            : "Simulated Sandbox Mode · Use fictional details. No real charges."}
-      </p>
+      {preview ? (
+        notice
+      ) : (
+        <p className="sandbox-note">
+          <LockKeyhole size={17} />{" "}
+          {live
+            ? "Live checkout · Real payments"
+            : connected
+              ? "PayPal Sandbox · Use fictional details"
+              : "Simulated Sandbox Mode · Use fictional details. No real charges."}
+        </p>
+      )}
       <div className="checkout-grid">
         <div>
           <form id="purchase" className="checkout-form" onSubmit={submit}>
-            <section>
-              <h2>Customer Contact</h2>
-              <label>
-                Full Name
-                <input required name="name" autoComplete="name" />
-              </label>
-              <div className="contact-fields">
+            {!preview && (
+              <section>
+                <h2>Customer Contact</h2>
                 <label>
-                  Email address
-                  <input type="email" name="email" required />
+                  Full Name
+                  <input required name="name" autoComplete="name" />
                 </label>
-                <label>
-                  Phone number
-                  <input
-                    type="tel"
-                    name="phone"
-                    placeholder="US phone number"
-                    required
-                  />
-                </label>
-              </div>
-            </section>
+                <div className="contact-fields">
+                  <label>
+                    Email address
+                    <input type="email" name="email" required />
+                  </label>
+                  <label>
+                    Phone number
+                    <input
+                      type="tel"
+                      name="phone"
+                      placeholder="US phone number"
+                      required
+                    />
+                  </label>
+                </div>
+              </section>
+            )}
             <section>
               <h2>Fulfillment</h2>
               <div className="choices">
@@ -263,17 +289,28 @@ export default function Checkout({
                     }}
                   >
                     {local ? <MapPin /> : <Truck />}
-                    {local ? "Local Pickup (Madison, AL)" : "Ship to Address"}
+                    {local
+                      ? preview
+                        ? "Local Pickup inquiry"
+                        : "Local Pickup (Madison, AL)"
+                      : "Ship to Address"}
                   </button>
                 ))}
               </div>
               {pickup ? (
                 <>
                   <PickupDetails />
-                  <p>
-                    {process.env.NEXT_PUBLIC_PICKUP_LOCATION} · Bring your order
-                    ID for pickup by appointment.
-                  </p>
+                  {preview ? (
+                    <p>
+                      Call with the product name or SKU. Your reservation is
+                      confirmed only after you speak with us.
+                    </p>
+                  ) : (
+                    <p>
+                      {process.env.NEXT_PUBLIC_PICKUP_LOCATION} · Bring your
+                      order ID for pickup by appointment.
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
@@ -290,57 +327,63 @@ export default function Checkout({
                         setDestination((prev) => ({ ...prev, [key]: value }));
                     }}
                   >
-                    <AddressFields prefix="delivery" />
+                    <AddressFields prefix="delivery" estimate={preview} />
                   </div>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={same}
-                      onChange={(e) => setSame(e.target.checked)}
-                    />{" "}
-                    Billing address same as shipping
-                  </label>
-                  {!same && <AddressFields prefix="billing" />}
+                  {!preview && (
+                    <>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={same}
+                          onChange={(e) => setSame(e.target.checked)}
+                        />{" "}
+                        Billing address same as shipping
+                      </label>
+                      {!same && <AddressFields prefix="billing" />}
+                    </>
+                  )}
                 </>
               )}
             </section>
-            <section>
-              <h2>Payment</h2>
-              {(["card", "paypal", "later", "cash"] as const)
-                .filter(
-                  (m) =>
-                    (pickup || m !== "cash") && (!connected || m !== "later"),
-                )
-                .map((m) => (
-                  <label className="payment-option" key={m}>
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={m === payment}
-                      onChange={() => setPayment(m)}
-                    />{" "}
-                    {connected && m === "card"
-                      ? "Credit or Debit Card · Visa, Mastercard, Amex, Discover"
-                      : connected && m === "paypal"
-                        ? "PayPal / Pay Later"
-                        : methods[m]}
-                  </label>
-                ))}
-              {payment === "cash" && (
-                <p>
-                  Pay exact cash at pickup in Madison, AL. Your order is
-                  reserved immediately.
-                </p>
-              )}
-              {connected && !online && payment !== "cash" && (
-                <p role="status">
-                  Online payments require PayPal credentials. Local cash pickup
-                  is available.
-                </p>
-              )}
-            </section>
+            {!preview && (
+              <section>
+                <h2>Payment</h2>
+                {(["card", "paypal", "later", "cash"] as const)
+                  .filter(
+                    (m) =>
+                      (pickup || m !== "cash") && (!connected || m !== "later"),
+                  )
+                  .map((m) => (
+                    <label className="payment-option" key={m}>
+                      <input
+                        type="radio"
+                        name="payment"
+                        checked={m === payment}
+                        onChange={() => setPayment(m)}
+                      />{" "}
+                      {connected && m === "card"
+                        ? "Credit or Debit Card · Visa, Mastercard, Amex, Discover"
+                        : connected && m === "paypal"
+                          ? "PayPal / Pay Later"
+                          : methods[m]}
+                    </label>
+                  ))}
+                {payment === "cash" && (
+                  <p>
+                    Pay exact cash at pickup in Madison, AL. Your order is
+                    reserved immediately.
+                  </p>
+                )}
+                {connected && !online && payment !== "cash" && (
+                  <p role="status">
+                    Online payments require PayPal credentials. Local cash
+                    pickup is available.
+                  </p>
+                )}
+              </section>
+            )}
           </form>
-          {connected && online && payment !== "cash" && bill && (
+          {!preview && connected && online && payment !== "cash" && bill && (
             <PayControls
               key={payment + pickup + bill.total + coupon}
               card={payment === "card"}
@@ -435,19 +478,26 @@ export default function Checkout({
               </Link>
             </p>
           )}
-          {(!connected || payment === "cash") && (
-            <button
-              className="btn primary"
-              form="purchase"
-              disabled={busy || (!connected && !hold) || !bill}
-            >
-              {busy
-                ? "Processing…"
-                : payment === "cash"
-                  ? "Place Pickup Order (Pay Cash)"
-                  : "Simulate Payment" +
-                    (bill ? " · " + money(bill.total) : "")}
-            </button>
+          {preview ? (
+            <a className="btn primary" href={storePickup.tel}>
+              {pickup ? "Local Pickup inquiry" : "Contact us"} ·{" "}
+              {storePickup.phone}
+            </a>
+          ) : (
+            (!connected || payment === "cash") && (
+              <button
+                className="btn primary"
+                form="purchase"
+                disabled={busy || (!connected && !hold) || !bill}
+              >
+                {busy
+                  ? "Processing…"
+                  : payment === "cash"
+                    ? "Place Pickup Order (Pay Cash)"
+                    : "Simulate Payment" +
+                      (bill ? " · " + money(bill.total) : "")}
+              </button>
+            )
           )}
         </aside>
       </div>

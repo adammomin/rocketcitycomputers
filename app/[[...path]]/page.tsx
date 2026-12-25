@@ -2,6 +2,8 @@ import StoreReceipt from "../store-receipt";
 import { initial } from "../../lib/db";
 import { loadCatalog } from "../../lib/store-catalog";
 import {
+  previewCatalog,
+  paymentsEnabled,
   exclusive,
   environment,
   gateway,
@@ -54,7 +56,7 @@ import Admin from "../admin-panel";
 const pages: Record<string, string> = {
   About:
     "Rocket City Computers is an online electronics resale business. Our inventory comes from auction lots including GovDeals and GSA Auctions.",
-  Contact: "Use sample data only. Demo messages stay on this computer.",
+  Contact: "Call us to confirm availability or arrange local pickup.",
   FAQ: "Can I visit a store? We operate online. Local pickup is by confirmed appointment only.",
   "Condition guide":
     "Used items have had a previous owner. Refurbished items require a documented restoration record. Parts only means the device may not function. Read each item’s defect notes.",
@@ -67,7 +69,7 @@ const pages: Record<string, string> = {
   Returns:
     "Return eligibility, timing and shipping costs are pending owner approval.",
   Privacy:
-    "This local demo uses cookies for your cart, saved items and session. Use fictional information only.",
+    "We use cookies and browser storage for your cart, wishlist and session.",
   Terms: "Preview only. Prices, inventory and transactions are simulated.",
 };
 type Props = {
@@ -84,9 +86,13 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 export default async function Page({ params, searchParams }: Props) {
+  const simulation =
+    demo() && environment() === "sandbox" && !!process.env.RCC_TEST_DB;
+  const preview =
+    !paymentsEnabled() || (!simulation && (!gateway() || !storeEnabled()));
   if (
-    (!demo() && !exclusive()) ||
-    (environment() === "live" && !storeEnabled())
+    !previewCatalog() &&
+    ((!demo() && !exclusive()) || (environment() === "live" && !storeEnabled()))
   )
     return (
       <main>
@@ -102,9 +108,12 @@ export default async function Page({ params, searchParams }: Props) {
     return (
       <StoreReceipt orderId={q.orderId} token={c.get("rccBuyer")?.value} />
     );
+  if (!demo() && ["admin", "account", "reset"].includes(route)) notFound();
   if (exclusive() && route === "admin")
     return <main>Manage inventory in your private PocketBase dashboard.</main>;
-  const s = await loadCatalog(exclusive() ? initial() : transaction((s) => s)),
+  const s = await loadCatalog(
+      !demo() || exclusive() ? initial() : transaction((s) => s),
+    ),
     user = session(s, c.get("session")?.value || "");
   const cart = bag(c.get("cart")?.value),
     wish = bag(c.get("wish")?.value);
@@ -148,7 +157,11 @@ export default async function Page({ params, searchParams }: Props) {
                     {p.cosmetic && " · Grade " + p.cosmetic}
                   </small>
                   <span className="stock">
-                    {p.qty ? "In stock" : "Unavailable"}
+                    {p.qty
+                      ? previewCatalog()
+                        ? "Preview"
+                        : "In stock"
+                      : "Unavailable"}
                   </span>
                 </div>
                 <h3>{p.name}</h3>
@@ -228,7 +241,10 @@ export default async function Page({ params, searchParams }: Props) {
               })}
           </div>
           <div className="row">
-            <h2>Available inventory ({available.length})</h2>
+            <h2>
+              {previewCatalog() ? "Preview catalog" : "Available inventory"} (
+              {available.length})
+            </h2>
             <Link href="/shop">Shop all →</Link>
           </div>
           {grid(available)}
@@ -364,7 +380,12 @@ export default async function Page({ params, searchParams }: Props) {
             <p>{p.specs}</p>
             <h2>{money(price(p))}</h2>
             <p>
-              {p.qty ? p.qty + " available" : "Unavailable"} · {p.id}
+              {p.qty
+                ? previewCatalog()
+                  ? "Confirm availability by phone"
+                  : p.qty + " available"
+                : "Unavailable"}{" "}
+              · {p.id}
             </p>
             <Buy p={p} />
             <h3>Item details</h3>
@@ -379,13 +400,15 @@ export default async function Page({ params, searchParams }: Props) {
               </p>
             ))}
             <p>
-              {p.grade === "Parts only" ||
-              (p.category === "Laptops" &&
-                !s.units.some((u) => u.id === p.id && u.lot === "SAMPLE"))
-                ? "Pickup only pending shipping review"
-                : exclusive() || p.id === testSku
-                  ? "Ground delivery or local pickup by appointment"
-                  : "Simulated standard delivery or cash pickup by appointment"}
+              {preview
+                ? "Call to confirm shipping or local pickup."
+                : p.grade === "Parts only" ||
+                    (p.category === "Laptops" &&
+                      !s.units.some((u) => u.id === p.id && u.lot === "SAMPLE"))
+                  ? "Pickup only pending shipping review"
+                  : exclusive() || p.id === testSku
+                    ? "Ground delivery or local pickup by appointment"
+                    : "Simulated standard delivery or cash pickup by appointment"}
             </p>
             <PickupDetails />
             <Link href="/returns">Returns</Link> ·{" "}
@@ -569,7 +592,8 @@ export default async function Page({ params, searchParams }: Props) {
         {["contact", "pickup", "faq", "about"].includes(route) && (
           <PickupDetails />
         )}
-        {route === "contact" &&
+        {demo() &&
+          route === "contact" &&
           (q.sent ? (
             <p>Saved locally.</p>
           ) : (
@@ -586,6 +610,7 @@ export default async function Page({ params, searchParams }: Props) {
   }
   return (
     <Basket
+      preview={preview}
       initialWish={initialWish}
       signedIn={signedIn}
       initialCart={cart}
@@ -596,9 +621,13 @@ export default async function Page({ params, searchParams }: Props) {
       }))}
     >
       <div className="banner">
-        {environment() === "live"
-          ? "Rocket City Computers · Secure checkout"
-          : "Sandbox · Sample inventory and verification orders"}
+        {previewCatalog()
+          ? "Preview catalog · Call to confirm availability and pricing"
+          : preview
+            ? "Online payments paused · Pickup inquiries welcome"
+            : environment() === "live"
+              ? "Rocket City Computers · Secure checkout"
+              : "Sandbox · Sample inventory and verification orders"}
       </div>
       <header>
         <div className="top">
@@ -617,7 +646,7 @@ export default async function Page({ params, searchParams }: Props) {
               <Search size={20} />
             </button>
           </form>
-          {!exclusive() && (
+          {demo() && !exclusive() && (
             <Link href="/account" aria-label="Account">
               <UserRound />
               <span>Account</span>
@@ -638,7 +667,10 @@ export default async function Page({ params, searchParams }: Props) {
       <footer>
         <PickupDetails />
         <nav>
-          {[...Object.keys(pages), "Tracking", "Admin"].map((k) => (
+          {[
+            ...Object.keys(pages),
+            ...(demo() ? ["Tracking", "Admin"] : []),
+          ].map((k) => (
             <Link key={k} href={"/" + slug(k)}>
               {k}
             </Link>

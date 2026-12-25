@@ -1,4 +1,5 @@
 export default {
+  outputFileTracingRoot: process.cwd(),
   devIndicators: false,
   async rewrites() {
     return {

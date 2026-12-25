@@ -58,3 +58,7 @@ Shared ZIP tier and Alabama tax estimates now replace the fixed storefront rate.
 Added the locked PocketBase collections, transactional stock hook and RCC-TEST-001 verification listing. Pricing comes from the private catalog. PayPal create, approval checks, capture verification and retry handling use Orders v2. Pickup accepts prepaid orders and cash. Receipt retrieval is scoped to the original browser session. Setup and reconciliation notes are in README.md.
 
 Verified six demo browser checks plus an isolated PocketBase cash journey, stock decrement, duplicate completion and receipt isolation. All 21 tests, lint and typecheck passed. PayPal credentials were unavailable. No provider or live payment was attempted. Leave PAYPAL_ENVIRONMENT=sandbox pending merchant verification.
+
+## Hostinger preview
+
+Online payments default off. Without a connected store the production preview uses public listing details and cookie-backed baskets, with no demo ledger or online order submission. Local pickup opens a phone inquiry. Build, lint, typecheck and 22 tests passed. With production running on 127.0.0.1:35493 and no store or payment credentials, node scripts/verify-preview.mjs passed in Chrome, including checkout estimates and blocked create/capture requests. Hostinger deployment remains unverified.

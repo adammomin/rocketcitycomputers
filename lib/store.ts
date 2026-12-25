@@ -4,18 +4,23 @@ import { states, validZip } from "./rates.ts";
 import { totals } from "./pricing.ts";
 export const testSku = "RCC-TEST-001";
 export const environment = () => process.env.PAYPAL_ENVIRONMENT;
+export const paymentsEnabled = () =>
+  process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === "true";
 export const gateway = () =>
   !!(
-    process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID &&
-    process.env.PAYPAL_CLIENT_SECRET &&
+    paymentsEnabled() &&
+    process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() &&
+    process.env.PAYPAL_CLIENT_SECRET?.trim() &&
     ["sandbox", "live"].includes(environment() || "")
   );
 export const storeEnabled = () =>
   !!(
-    process.env.RCC_STORE_KEY &&
-    process.env.RCC_STORE_URL &&
+    process.env.RCC_STORE_KEY?.trim() &&
+    process.env.RCC_STORE_URL?.trim() &&
     (!process.env.RCC_TEST_DB || process.env.RCC_STORE_TEST === "1")
   );
+export const previewCatalog = () =>
+  process.env.NODE_ENV === "production" && !storeEnabled() && !gateway();
 export const exclusive = () =>
   storeEnabled() &&
   (process.env.NODE_ENV === "production" ||

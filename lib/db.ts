@@ -1,3 +1,4 @@
+import { catalogListings } from "./listings.ts";
 import type { Purchase } from "./pricing.ts";
 import { migrate } from "./migrate.ts";
 import { pickup, pickupSummary } from "./pickup.ts";
@@ -6,7 +7,9 @@ import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { seed } from "./seed.ts";
 import type { Product } from "./catalog.ts";
-export type Unit = ReturnType<typeof seed>[number];
+export type Unit = Omit<ReturnType<typeof seed>[number], "cosmetic"> & {
+  cosmetic?: string;
+};
 export type Order = {
   draft?: string;
   purchase?: Purchase;
@@ -60,20 +63,45 @@ export type State = {
   discount: number;
 };
 export function initial(): State {
-  const units = seed();
+  const units: Unit[] = demo()
+    ? seed()
+    : catalogListings().map((p) => ({
+        ...p,
+        serial: "",
+        lot: "",
+        cost: 0,
+        parts: 0,
+        labor: 0,
+        ebay: 0,
+        external: "",
+        inspection: "",
+        wipe: "",
+        safe: false,
+        bulk: false,
+        weight: 1,
+        history: [],
+      }));
   return {
     pickup,
     units,
     catalogVersion: 2,
-    lots: [
-      {
-        id: "SAMPLE",
-        source: "GovDeals (demo)",
-        date: "2025-01-01",
-        expenses: [units.reduce((n, u) => n + u.cost * u.qty, 0), 0, 0, 0, 0],
-        allocated: true,
-      },
-    ],
+    lots: !demo()
+      ? []
+      : [
+          {
+            id: "SAMPLE",
+            source: "GovDeals (demo)",
+            date: "2025-01-01",
+            expenses: [
+              units.reduce((n, u) => n + u.cost * u.qty, 0),
+              0,
+              0,
+              0,
+              0,
+            ],
+            allocated: true,
+          },
+        ],
     orders: [],
     mail: [],
     audit: [],

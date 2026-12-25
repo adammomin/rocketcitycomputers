@@ -26,6 +26,7 @@ export async function send(payload: object) {
   return data;
 }
 type Store = {
+  preview: boolean;
   cart: Cart;
   saved: string[];
   items: Product[];
@@ -37,12 +38,14 @@ type Store = {
 const Context = createContext<Store | null>(null);
 export const useBasket = () => useContext(Context)!;
 export function Basket({
+  preview,
   products,
   initialCart,
   initialWish,
   signedIn,
   children,
 }: {
+  preview: boolean;
   products: Product[];
   initialCart: Cart;
   initialWish: string[];
@@ -128,6 +131,7 @@ export function Basket({
   return (
     <Context.Provider
       value={{
+        preview,
         cart,
         saved,
         items,
@@ -327,6 +331,7 @@ export function CartLines({ readOnly = false }: { readOnly?: boolean }) {
   );
 }
 function Actions() {
+  const { preview } = useBasket();
   const router = useRouter();
   const { busy } = useBasket();
   return (
@@ -338,19 +343,21 @@ function Actions() {
       >
         Proceed to Checkout
       </button>
-      <button
-        disabled={busy}
-        className="btn paypal"
-        onClick={() => router.push("/checkout?method=paypal")}
-      >
-        PayPal / PayPal Pay Later
-      </button>
+      {!preview && (
+        <button
+          disabled={busy}
+          className="btn paypal"
+          onClick={() => router.push("/checkout?method=paypal")}
+        >
+          PayPal / PayPal Pay Later
+        </button>
+      )}
       <button
         disabled={busy}
         className="btn outlineBtn"
         onClick={() => router.push("/checkout?fulfillment=pickup&method=cash")}
       >
-        Cash on Pickup
+        {preview ? "Local Pickup inquiry" : "Cash on Pickup"}
       </button>
     </div>
   );

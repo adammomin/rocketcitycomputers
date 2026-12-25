@@ -2,6 +2,15 @@
 
 Local store prototype with appointment-only pickup. The Next.js App Router project lives at this Git root. The original empty HTML and CSS files are unused. No production data, live sales or hosting changes.
 
+## Hostinger public preview
+
+Deploy the GitHub main branch as a Next.js web app from the repository root. Select Node 24 and npm, use npm run build and npm start, and leave framework output detection on. Do not publish .next alone as a static website.
+
+Set NEXT_PUBLIC_PAYMENTS_ENABLED=false and RCC_ORIGIN to the exact HTTPS origin (no trailing slash). Rebuild after changes to public variables. Leave PayPal and RCC_STORE_URL / RCC_STORE_KEY unset for the standalone preview. In production this serves the 20 illustrative listings in lib/listings.ts. Cart and wishlist use browser storage and cookies. Estimates do not create orders. Pickup inquiries open the published phone number and require staff confirmation.
+
+For actual stock, configure both private store variables against the production PocketBase instance with the repository hooks and migrations. Only publish reviewed listings. Disable RCC-TEST-001 before public access. Keep the payment flag false. Before enabling payments separately, verify sandbox checkout on a private deployment, configure matching PayPal credentials, environment and store settings, then rebuild. Production builds never use the local SQLite ledger.
+
+
 ## Run on Windows 10
 
 In VS Code choose File → Open Folder → rocketcitycomputers, then Terminal → New Terminal. Use Node 24 LTS and npm 11. This build uses Node's experimental SQLite API locally. The Chrome browser is used for local browser tests.
@@ -56,7 +65,7 @@ npm run build
 npm start
 ```
 
-Production deliberately shows an unavailable store. Test runs start a separate loopback server on port 35491 and seed a fresh .local/e2e-*.sqlite. Demo data is in .local/demo.sqlite and new uploads in public/uploads/products/. Existing .local/photos files remain readable. To restart with empty demo changes, stop the server and rename .local to a backup name. Do not commit or upload those files. Browser screenshots are in test-results. CI uses bundled Chromium. PGlite simulates Supabase roles and storage tables. It cannot certify a hosted Supabase deployment.
+Production supports the public preview described above. Test runs start a separate loopback server on port 35491 and seed a fresh .local/e2e-*.sqlite. Demo data is in .local/demo.sqlite and new uploads in public/uploads/products/. Existing .local/photos files remain readable. To restart with empty demo changes, stop the server and rename .local to a backup name. Do not commit or upload those files. Browser screenshots are in test-results. CI uses bundled Chromium. PGlite simulates Supabase roles and storage tables. It cannot certify a hosted Supabase deployment.
 
 ## Architecture and scope
 
@@ -78,7 +87,7 @@ SQLite remains authoritative. For optional local PocketBase replication set serv
 
 This path runs separately from the local SQLite simulations. Install the Windows PocketBase 0.40.6 executable in .local/pb0406 and use a new private database. Copy the checkout variables from .env.example to .env.local and set RCC_STORE_KEY to a random 32-byte hex value shared only by the server processes. Run scripts/start-store.ps1 in PowerShell, then npm run dev in a separate terminal. The migration installs locked products and orders collections and seeds RCC-TEST-001 once. Initialize the PocketBase administrator locally and keep the dashboard private. The binary, credentials and database are ignored by Git.
 
-Without credentials, the verification SKU uses PocketBase cash pickup in sandbox and the other 20 sample items use the SQLite simulator. Keep them in separate carts. With RCC_PAYMENTS=1, configured PayPal keys, live mode or a production build, only enabled PocketBase products appear. Product prices are dollars, order amounts are cents and tax rates are fractions. Set enabled only for reviewed products. Product SKUs follow RCC-LETTERS-DIGITS. Remove the verification listing from public sale after testing.
+With payments disabled, checkout only estimates costs and offers phone inquiries. Simulation and isolated pickup tests use the Playwright test configuration. Keep them in separate carts. With RCC_PAYMENTS=1, configured PayPal keys, live mode or a production build with a connected store, only enabled PocketBase products appear. Product prices are dollars, order amounts are cents and tax rates are fractions. Set enabled only for reviewed products. Product SKUs follow RCC-LETTERS-DIGITS. Remove the verification listing from public sale after testing.
 
 To test PayPal, use the paired sandbox REST app client ID and secret, restart Next and rebuild for each client ID change. Hosted card fields require merchant eligibility. Pay Later depends on buyer eligibility. Use PayPal sandbox accounts and test cards only. Check the private order, capture ID, receipt, and inventory after approval. For deployment use a separate production PocketBase instance with the same migrations and hooks, a new key, RCC_ORIGIN set to the exact HTTPS site origin, live app credentials and PAYPAL_ENVIRONMENT=live. Restrict the verification site to authorized testers. The test SKU costs $1.09 for pickup. Live approval captures real funds.
 

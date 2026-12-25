@@ -12,6 +12,7 @@ export default defineConfig({
     command: "npm run dev -- --port 35491",
     env: {
       RCC_TEST_DB: String(Date.now()),
+      NEXT_PUBLIC_PAYMENTS_ENABLED: "true",
       PAYPAL_ENVIRONMENT: "sandbox",
       NEXT_PUBLIC_PAYPAL_CLIENT_ID: "",
       PAYPAL_CLIENT_SECRET: "",
