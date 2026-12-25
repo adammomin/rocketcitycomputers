@@ -1,0 +1,5 @@
+.local
+.next
+test-results
+package-lock.json
+node_modules
