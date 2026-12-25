@@ -24,6 +24,17 @@ export const central = (date: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(date));
+export type Photo = { url: string; alt: string; source?: "stock" | "actual" };
+export function photoStatus(photos: Photo[]) {
+  const n = photos.filter((p) => p.source === "actual").length;
+  return !photos.length
+    ? "No photos"
+    : n === photos.length
+      ? "Actual Unit Photos"
+      : n
+        ? "Mixed Photos"
+        : "Stock Photos";
+}
 export type Product = {
   id: string;
   name: string;
@@ -36,6 +47,7 @@ export type Product = {
   included: string;
   compat: string;
   battery: string;
-  photos: { url: string; alt: string }[];
+  cosmetic?: string;
+  photos: Photo[];
   stage: string;
 };

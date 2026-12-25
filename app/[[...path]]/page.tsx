@@ -1,3 +1,26 @@
+import StoreReceipt from "../store-receipt";
+import { initial } from "../../lib/db";
+import { loadCatalog } from "../../lib/store-catalog";
+import {
+  exclusive,
+  environment,
+  gateway,
+  testSku,
+  storeEnabled,
+} from "../../lib/store";
+import {
+  Basket,
+  Buy,
+  Counters,
+  SavedCard,
+  EmptyWish,
+  CartPage,
+} from "../basket";
+import Checkout from "../checkout";
+import Receipt from "../receipt";
+import { activeHold } from "../../lib/checkout";
+import PickupDetails from "../pickup-details";
+import { pickup } from "../../lib/pickup";
 import { sandboxEnabled } from "../../lib/providers";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -5,8 +28,6 @@ import { notFound } from "next/navigation";
 import {
   Search,
   UserRound,
-  Heart,
-  ShoppingCart,
   ArrowRight,
   MapPin,
   Truck,
@@ -32,15 +53,15 @@ import Gallery from "../gallery";
 import Admin from "../admin-panel";
 const pages: Record<string, string> = {
   About:
-    "Rocket City Computers is an online electronics resale business in Huntsville, AL. Our inventory comes from auction lots including GovDeals and GSA Auctions.",
+    "Rocket City Computers is an online electronics resale business. Our inventory comes from auction lots including GovDeals and GSA Auctions.",
   Contact: "Use sample data only. Demo messages stay on this computer.",
-  FAQ: "Can I visit a store? We operate online. Huntsville pickup is by confirmed appointment only.",
+  FAQ: "Can I visit a store? We operate online. Local pickup is by confirmed appointment only.",
   "Condition guide":
     "Used items have had a previous owner. Refurbished items require a documented restoration record. Parts only means the device may not function. Read each item’s defect notes.",
   Shipping:
     "Standard US shipping options depend on package and destination. Batteries and parts-only items may require review.",
   Pickup:
-    "Request an appointment after payment. Wait for private confirmation before traveling to Huntsville, AL.",
+    "Request an appointment after payment. Wait for confirmation before traveling to the pickup location.",
   Warranty:
     "Warranty information is pending owner approval. No live orders are accepted.",
   Returns:
@@ -63,67 +84,90 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 export default async function Page({ params, searchParams }: Props) {
-  if (!demo())
+  if (
+    (!demo() && !exclusive()) ||
+    (environment() === "live" && !storeEnabled())
+  )
     return (
       <main>
         <h1>Rocket City Computers</h1>
         <p>Online ordering is currently unavailable.</p>
+        <PickupDetails />
       </main>
     );
-  const [route = "", id = ""] = (await params).path || [],
+  const [route = "", id = "", receiptId = ""] = (await params).path || [],
     q = await searchParams,
     c = await cookies();
-  const s = transaction((s) => s),
+  if (route === "checkout" && id === "success" && q.orderId)
+    return (
+      <StoreReceipt orderId={q.orderId} token={c.get("rccBuyer")?.value} />
+    );
+  if (exclusive() && route === "admin")
+    return <main>Manage inventory in your private PocketBase dashboard.</main>;
+  const s = await loadCatalog(exclusive() ? initial() : transaction((s) => s)),
     user = session(s, c.get("session")?.value || "");
   const cart = bag(c.get("cart")?.value),
     wish = bag(c.get("wish")?.value);
+  const signedIn = !!user?.owner.includes("@");
+  const prior = activeHold(s, user?.owner || "", c.get("basket")?.value || "");
   const products = s.units
     .filter((u) => ["sold", "listed"].includes(u.stage))
-    .map(publicItem);
+    .map((u) => ({
+      ...publicItem(u),
+      qty: u.qty + (prior?.lines.find((l) => l.id === u.id)?.qty || 0),
+    }));
+  const available = products.filter((p) => p.qty > 0);
+  const initialWish = signedIn
+    ? s.wishlists?.[user!.owner] || []
+    : products.filter((p) => wish[p.id]).map((p) => p.id);
   const price = (p: Product) =>
-    Math.round((p.price * (100 - s.discount)) / 100);
+    p.id === testSku
+      ? p.price
+      : Math.round((p.price * (100 - s.discount)) / 100);
   const cat = (name: string) => "/category/" + slug(name);
   const icons = [Laptop, Cpu, Monitor, Cable, Plug, Mouse];
-  const groups = categories.filter(
-    (k) => k !== "Clearance" || products.some((p) => p.category === k && p.qty),
+  const groups = categories.filter((k) =>
+    products.some((p) => p.category === k && p.qty),
   );
-  const orders = s.orders.filter((o) => o.owner === user?.owner).reverse();
+  const orders = s.orders
+    .filter((o) => !o.draft && o.owner === user?.owner)
+    .reverse();
   function grid(items: Product[]) {
     return items.length ? (
       <div className="gridCards">
-        {items.map((p) => (
-          <article key={p.id}>
-            <Link href={"/product/" + p.id}>
-              <div className="art">
-                <Artwork p={p} />
-              </div>
+        {items.map((p) => {
+          const card = (
+            <article key={p.id}>
+              <Link href={"/product/" + p.id}>
+                <div className="art">
+                  <Artwork p={p} />
+                </div>
+                <div className="row">
+                  <small>
+                    {p.grade}
+                    {p.cosmetic && " · Grade " + p.cosmetic}
+                  </small>
+                  <span className="stock">
+                    {p.qty ? "In stock" : "Unavailable"}
+                  </span>
+                </div>
+                <h3>{p.name}</h3>
+                <p>{p.specs.split(" · ").slice(0, 3).join(" · ")}</p>
+              </Link>
               <div className="row">
-                <small>{p.grade}</small>
-                <span className="stock">
-                  {p.qty ? "In stock" : "Unavailable"}
-                </span>
+                <strong>{money(price(p))}</strong>
               </div>
-              <h3>{p.name}</h3>
-              <p>{p.specs.split(" · ").slice(0, 3).join(" · ")}</p>
-            </Link>
-            <div className="row">
-              <strong>{money(price(p))}</strong>
-              <Form
-                a={wish[p.id] ? "unwish" : "wish"}
-                id={p.id}
-                label={
-                  <Heart
-                    size={19}
-                    aria-label={
-                      wish[p.id] ? "Remove favorite" : "Save " + p.name
-                    }
-                    fill={wish[p.id] ? "currentColor" : "none"}
-                  />
-                }
-              />
-            </div>
-          </article>
-        ))}
+              <Buy p={p} compact />
+            </article>
+          );
+          return route === "wishlist" ? (
+            <SavedCard key={p.id} id={p.id}>
+              {card}
+            </SavedCard>
+          ) : (
+            card
+          );
+        })}
       </div>
     ) : (
       <p>
@@ -139,7 +183,7 @@ export default async function Page({ params, searchParams }: Props) {
           <section className="hero">
             <div>
               <div className="eyebrow">
-                <span /> HUNTSVILLE, AL
+                <span /> {pickup.city.toUpperCase()}
               </div>
               <h1>
                 Quality Tech.
@@ -157,31 +201,37 @@ export default async function Page({ params, searchParams }: Props) {
               </Button>
             </div>
           </section>
+          <div className="pickup-strip">
+            <PickupDetails />
+          </div>
           <div className="categories">
-            {groups.slice(0, 6).map((k, i) => {
-              const Icon = icons[i];
-              return (
-                <Link href={cat(k)} key={k}>
-                  <Icon size={23} />
-                  {
-                    [
-                      "Laptops",
-                      "Desktops & mini PCs",
-                      "Monitors",
-                      "Docks",
-                      "Chargers",
-                      "Accessories",
-                    ][i]
-                  }
-                </Link>
-              );
-            })}
+            {groups
+              .filter((k) => k !== "Clearance")
+              .map((k) => {
+                const i = categories.indexOf(k);
+                const Icon = icons[i];
+                return (
+                  <Link href={cat(k)} key={k}>
+                    <Icon size={23} />
+                    {
+                      [
+                        "Laptops",
+                        "Desktops & mini PCs",
+                        "Monitors",
+                        "Docks",
+                        "Chargers",
+                        "Accessories",
+                      ][i]
+                    }
+                  </Link>
+                );
+              })}
           </div>
           <div className="row">
-            <h2>Available inventory</h2>
+            <h2>Available inventory ({available.length})</h2>
             <Link href="/shop">Shop all →</Link>
           </div>
-          {grid(products.filter((p) => p.qty).slice(0, 4))}
+          {grid(available)}
           <div className="split">
             {["Condition guide", "Shipping", "Pickup"].map((name, i) => (
               <section key={name}>
@@ -196,7 +246,7 @@ export default async function Page({ params, searchParams }: Props) {
         </>
       );
     if (["shop", "category", "search"].includes(route)) {
-      const category = groups.find((k) => slug(k) === id);
+      const category = categories.find((k) => slug(k) === id);
       if (route === "category" && !category) notFound();
       const list = products.filter(
         (p) =>
@@ -300,21 +350,23 @@ export default async function Page({ params, searchParams }: Props) {
         <div className="split">
           <section className="gallery">
             {p.photos.length ? (
-              <Gallery photos={p.photos} />
+              <Gallery key={p.id} photos={p.photos} />
             ) : (
               <Artwork p={p} />
             )}
           </section>
           <section>
-            <small>{p.grade}</small>
+            <small>
+              {p.grade}
+              {p.cosmetic && " · Grade " + p.cosmetic}
+            </small>
             <h1>{p.name}</h1>
             <p>{p.specs}</p>
             <h2>{money(price(p))}</h2>
             <p>
               {p.qty ? p.qty + " available" : "Unavailable"} · {p.id}
             </p>
-            <Form a="cart" id={id} disabled={!p.qty} label="Add to cart" />
-            <Form a="wish" id={id} label="Save to wishlist" />
+            <Buy p={p} />
             <h3>Item details</h3>
             {Object.entries({
               Defects: p.defects,
@@ -327,10 +379,15 @@ export default async function Page({ params, searchParams }: Props) {
               </p>
             ))}
             <p>
-              {p.category === "Laptops" || p.grade === "Parts only"
+              {p.grade === "Parts only" ||
+              (p.category === "Laptops" &&
+                !s.units.some((u) => u.id === p.id && u.lot === "SAMPLE"))
                 ? "Pickup only pending shipping review"
-                : "USPS, UPS or appointment pickup"}
+                : exclusive() || p.id === testSku
+                  ? "Ground delivery or local pickup by appointment"
+                  : "Simulated standard delivery or cash pickup by appointment"}
             </p>
+            <PickupDetails />
             <Link href="/returns">Returns</Link> ·{" "}
             <Link href="/warranty">Warranty</Link>
           </section>
@@ -341,93 +398,30 @@ export default async function Page({ params, searchParams }: Props) {
       return (
         <>
           <h1>Wishlist</h1>
-          {grid(products.filter((p) => wish[p.id]))}
+          <EmptyWish />
+          {grid(products)}
         </>
       );
-    if (["cart", "checkout"].includes(route)) {
-      const items = products.filter((p) => cart[p.id]),
-        total = items.reduce((n, p) => n + price(p) * cart[p.id], 0);
-      const valid =
-        items.length === Object.keys(cart).length &&
-        items.every((p) => cart[p.id] <= p.qty);
-      return (
-        <>
-          <h1>{route === "cart" ? "Your cart" : "Checkout"}</h1>
-          {!Object.keys(cart).length ? (
-            <Link href="/shop">Your cart is empty. Browse inventory</Link>
-          ) : (
-            <>
-              {Object.keys(cart).map((k) => {
-                const p = items.find((x) => x.id === k);
-                return (
-                  <div className="row box" key={k}>
-                    {p
-                      ? p.name +
-                        " × " +
-                        cart[k] +
-                        " · " +
-                        money(price(p) * cart[k])
-                      : "Unavailable"}
-                    <Form a="remove" id={k} />
-                  </div>
-                );
-              })}
-              <h2>Subtotal {money(total)}</h2>
-              {!valid ? (
-                <p>Inventory changed. Remove unavailable items.</p>
-              ) : route === "cart" ? (
-                <Button asChild>
-                  <Link href="/checkout">Checkout</Link>
-                </Button>
-              ) : (
-                <>
-                  <p>
-                    Guest checkout supported. Use fictional addresses. Demo tax
-                    is unconfigured and excluded.
-                  </p>
-                  {[
-                    "Pickup",
-                    ...(items.every(
-                      (p) =>
-                        p.category !== "Laptops" && p.grade !== "Parts only",
-                    )
-                      ? ["USPS", "UPS"]
-                      : []),
-                  ].map((m, i) => (
-                    <details key={m}>
-                      <summary>
-                        {m} ·{" "}
-                        {i ? money(i === 1 ? 1200 : 1800) : "Huntsville, AL"}
-                      </summary>
-                      <Form
-                        a="reserve"
-                        label={
-                          "Reserve for " + money(total + [0, 1200, 1800][i])
-                        }
-                      >
-                        <input type="hidden" name="method" value={m} />
-                        <input
-                          type="hidden"
-                          name="total"
-                          value={total + [0, 1200, 1800][i]}
-                        />
-                        {i > 0 &&
-                          ["street", "city", "state", "zip"].map((k) => (
-                            <Field key={k} k={k} />
-                          ))}
-                      </Form>
-                    </details>
-                  ))}
-                </>
-              )}
-            </>
-          )}
-        </>
-      );
+    if (route === "cart") return <CartPage />;
+    if (route === "checkout" && id === "success") {
+      const order = orders.find((x) => x.id === receiptId && x.purchase);
+      if (!order) notFound();
+      return <Receipt order={order} />;
     }
+    if (route === "checkout")
+      return (
+        <Checkout
+          connected={exclusive() || !!(storeEnabled() && cart[testSku])}
+          online={gateway()}
+          live={environment() === "live"}
+          method={q.method}
+          fulfillment={q.fulfillment}
+        />
+      );
     if (route === "order") {
       const o = orders.find((x) => x.id === id);
       if (!o) notFound();
+      if (o.purchase) return <Receipt order={o} />;
       return (
         <>
           <h1>Order · {o.status}</h1>
@@ -466,11 +460,12 @@ export default async function Page({ params, searchParams }: Props) {
               )}
             </>
           )}
+          {o.method === "Pickup" && <PickupDetails />}
           {o.slot && (
             <p>
               {central(o.slot)} CT ·{" "}
               {o.status === "confirmed"
-                ? "Confirmed. Demo only. Show this confirmation at the simulated handoff. No real pickup location."
+                ? "Confirmed. Demo only. Show this confirmation at the simulated handoff."
                 : "Requested"}
             </p>
           )}
@@ -571,6 +566,9 @@ export default async function Page({ params, searchParams }: Props) {
       <>
         <h1>{title}</h1>
         <p>{pages[title]}</p>
+        {["contact", "pickup", "faq", "about"].includes(route) && (
+          <PickupDetails />
+        )}
         {route === "contact" &&
           (q.sent ? (
             <p>Saved locally.</p>
@@ -587,10 +585,20 @@ export default async function Page({ params, searchParams }: Props) {
     );
   }
   return (
-    <>
+    <Basket
+      initialWish={initialWish}
+      signedIn={signedIn}
+      initialCart={cart}
+      products={products.map((p) => ({
+        ...p,
+        price: price(p),
+        photos: p.photos.slice(0, 1),
+      }))}
+    >
       <div className="banner">
-        Local demo · Sample inventory, placeholder images and simulated
-        transactions
+        {environment() === "live"
+          ? "Rocket City Computers · Secure checkout"
+          : "Sandbox · Sample inventory and verification orders"}
       </div>
       <header>
         <div className="top">
@@ -609,17 +617,13 @@ export default async function Page({ params, searchParams }: Props) {
               <Search size={20} />
             </button>
           </form>
-          <Link href="/account" aria-label="Account">
-            <UserRound />
-            <span>Account</span>
-          </Link>
-          <Link href="/wishlist" aria-label="Wishlist">
-            <Heart />
-          </Link>
-          <Link href="/cart" aria-label="Cart">
-            <ShoppingCart />
-            <b>{Object.values(cart).reduce((a, b) => a + b, 0)}</b>
-          </Link>
+          {!exclusive() && (
+            <Link href="/account" aria-label="Account">
+              <UserRound />
+              <span>Account</span>
+            </Link>
+          )}
+          <Counters />
         </div>
         <nav>
           <Link href="/shop">Shop all</Link>
@@ -632,6 +636,7 @@ export default async function Page({ params, searchParams }: Props) {
       </header>
       <main>{content()}</main>
       <footer>
+        <PickupDetails />
         <nav>
           {[...Object.keys(pages), "Tracking", "Admin"].map((k) => (
             <Link key={k} href={"/" + slug(k)}>
@@ -640,6 +645,6 @@ export default async function Page({ params, searchParams }: Props) {
           ))}
         </nav>
       </footer>
-    </>
+    </Basket>
   );
 }

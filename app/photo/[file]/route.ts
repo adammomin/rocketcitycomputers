@@ -15,12 +15,20 @@ export async function GET(
         (u) =>
           (["listed", "sold"].includes(u.stage) ||
             session(s, req.cookies.get("session")?.value || "")?.admin) &&
-          u.photos.some((p) => p.url === "/photo/" + file),
+          u.photos.some(
+            (p) =>
+              p.url === "/photo/" + file ||
+              p.url === "/uploads/products/" + file,
+          ),
       ),
     )
   )
     return new Response(
-      new Uint8Array(await readFile(".local/photos/" + file)),
+      new Uint8Array(
+        await readFile("public/uploads/products/" + file).catch(() =>
+          readFile(".local/photos/" + file),
+        ),
+      ),
       {
         headers: {
           "Content-Type": "image/webp",

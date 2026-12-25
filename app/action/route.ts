@@ -1,3 +1,4 @@
+import { pickupSummary } from "../../lib/pickup";
 import { sandboxEnabled, checkout } from "../../lib/providers";
 import { preview } from "../../lib/csv";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,8 +16,7 @@ import {
 } from "../../lib/db";
 import { session, bag, own } from "../../lib/session";
 import { categories, grades, tests } from "../../lib/catalog";
-import sharp from "sharp";
-import { mkdir, writeFile } from "node:fs/promises";
+import { localPhotos, photoLink } from "../../lib/photo-storage";
 const hits = new Map<string, number>();
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
@@ -53,28 +53,28 @@ export async function POST(req: NextRequest) {
     key = req.cookies.get("session")?.value || "";
   const updates: Record<string, string> = {};
   let dest = "/";
+  let uploaded = "",
+    old = "",
+    photo = "";
   try {
-    let photo = "";
     if (a === "upload") {
-      check(transaction((s) => session(s, key)?.admin));
-      const file = f.get("photo");
-      check(file instanceof File && file.size <= 5000000 && v("alt"));
-      const img = sharp(Buffer.from(await file.arrayBuffer()), {
-        limitInputPixels: 24000000,
-      });
       check(
-        ["jpeg", "png", "webp"].includes((await img.metadata()).format || ""),
+        transaction(
+          (s) => session(s, key)?.admin && s.units.some((x) => x.id === id),
+        ),
       );
-      photo = randomUUID() + ".webp";
-      await mkdir(".local/photos", { recursive: true });
-      await writeFile(
-        ".local/photos/" + photo,
-        await img
-          .rotate()
-          .resize({ width: 1400, withoutEnlargement: true })
-          .webp()
-          .toBuffer(),
+      const file = f.get("photo");
+      const hasFile = file instanceof File && file.size > 0;
+      check(
+        hasFile !== !!v("url") &&
+          v("alt") &&
+          ["stock", "actual"].includes(v("source")),
+        "Provide one photo and its description",
       );
+      if (hasFile) {
+        uploaded = await localPhotos.save(file);
+        photo = uploaded;
+      } else photo = photoLink(v("url"));
     }
     dest = transaction((s) => {
       let user = session(s, key);
@@ -91,6 +91,7 @@ export async function POST(req: NextRequest) {
       if (a === "logout") {
         delete s.sessions[key];
         updates.session = "";
+        updates.wish = "{}";
         return "/";
       }
       if (a === "demoAdmin") {
@@ -144,6 +145,14 @@ export async function POST(req: NextRequest) {
             ),
           "Sign-in failed",
         );
+        s.wishlists ??= {};
+        s.wishlists[email] = [
+          ...new Set([
+            ...(s.wishlists[email] || []),
+            ...Object.keys(bag(req.cookies.get("wish")?.value)),
+          ]),
+        ];
+        updates.wish = "{}";
         login(email);
         return "/account";
       }
@@ -161,7 +170,7 @@ export async function POST(req: NextRequest) {
           check(u && ["sold", "listed"].includes(u.stage));
           const n = k === "cart" ? (items[id] || 0) + 1 : 1;
           check(
-            k === "wish" || (u.stage === "listed" && u.qty >= n && n <= 99),
+            k === "wish" || (u.stage === "listed" && u.qty >= n && n <= 20),
             "Unavailable",
           );
           items[id] = n;
@@ -201,13 +210,20 @@ export async function POST(req: NextRequest) {
       }
       if (a === "stripe") {
         const o = own(s, id, user?.owner || "");
-        check(sandboxEnabled() && o.status === "reserved" && !o.stripe);
+        check(
+          !o.draft &&
+            !o.purchase &&
+            sandboxEnabled() &&
+            o.status === "reserved" &&
+            !o.stripe,
+        );
         o.stripe = "creating";
         o.expires = Math.floor(Date.now() / 1000) * 1000 + 2100000;
         return "/order/" + id;
       }
       if (["pay", "cancel", "request"].includes(a)) {
         const o = own(s, id, user?.owner || "");
+        check(!o.draft && (!o.purchase || a === "cancel" || a === "request"));
         if (a !== "request") check(!o.stripe);
         if (a === "pay") pay(s, o);
         if (a === "cancel") release(s, o);
@@ -223,6 +239,15 @@ export async function POST(req: NextRequest) {
       }
       check(user?.admin, "Restricted");
       s.audit.push(new Date().toISOString() + " " + a + " " + id);
+      if (a === "collect" || a === "cancelCash") {
+        const o = s.orders.find((x) => x.id === id);
+        check(o && o.purchase?.payment === "cash" && o.status === "reserved");
+        if (a === "collect") {
+          pay(s, o);
+          o.status = "picked up";
+        } else release(s, o);
+        return "/admin";
+      }
       if (a === "discount") {
         s.discount = num("percent", 0, 90);
         return "/admin";
@@ -400,7 +425,11 @@ export async function POST(req: NextRequest) {
           check(o.status === "confirmed" && !o.returned);
           o.status = "picked up";
         }
-        s.mail.push(a + " " + id + " " + o.refund);
+        s.mail.push(
+          a === "confirm"
+            ? "Pickup confirmed " + id + " · " + pickupSummary
+            : a + " " + id + " " + o.refund,
+        );
         return "/admin";
       }
       check(u);
@@ -452,12 +481,37 @@ export async function POST(req: NextRequest) {
       } else if (a === "archive") {
         check(!u.external);
         u.stage = "archived";
-      } else if (a === "upload") {
-        check(u.photos.length < 10);
-        u.photos.push({ url: "/photo/" + photo, alt: v("alt") });
-      } else if (a === "first" || a === "delete") {
-        const [p] = u.photos.splice(num("index", 0, u.photos.length - 1), 1);
-        if (a === "first") u.photos.unshift(p);
+      } else if (["upload", "first", "left", "right", "delete"].includes(a)) {
+        check(
+          num("revision") === u.history.length,
+          "Refresh this product before editing photos",
+        );
+        const index = num("index", 0, 9);
+        const photos = u.photos;
+        if (a === "upload") {
+          const i = Math.min(index, photos.length);
+          check(
+            !photos.some((p, j) => p.url === photo && i !== j),
+            "This photo is already in the gallery",
+          );
+          old = photos[i]?.url || "";
+          photos[i] = {
+            url: photo,
+            alt: v("alt"),
+            source: v("source") === "actual" ? "actual" : "stock",
+          };
+        } else {
+          check(index < photos.length);
+          const [moved] = photos.splice(index, 1);
+          if (a === "delete") old = moved.url;
+          else {
+            const to = a === "first" ? 0 : index + (a === "left" ? -1 : 1);
+            check(to >= 0 && to <= photos.length);
+            photos.splice(to, 0, moved);
+          }
+        }
+        u.history.push(a + " photo " + (index + 1));
+        return "/admin?edit=" + id + "#images-" + id;
       } else if (a === "ebay") {
         check(
           !u.external &&
@@ -488,6 +542,7 @@ export async function POST(req: NextRequest) {
       u.history.push(a + " " + u.stage);
       return "/admin#" + id;
     });
+    if (old && old !== photo) await localPhotos.remove(old);
     if (a === "stripe") {
       const order = transaction((s) => s.orders.find((o) => o.id === id)!);
       try {
@@ -509,6 +564,7 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch (e) {
+    if (uploaded) await localPhotos.remove(uploaded);
     const msg =
       e instanceof Error && /^[a-zA-Z .+0-9]{1,80}$/.test(e.message)
         ? e.message

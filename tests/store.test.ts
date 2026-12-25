@@ -105,3 +105,14 @@ test("CSV rejects duplicates and escapes exported formulas", async () => {
   s.units[0].name = "=BAD";
   assert.ok(csv(s).includes("'=BAD"));
 });
+test("pickup seed and order confirmation use the public contact", () => {
+  const s = initial();
+  assert.equal(s.pickup.business, "FallSoft Computer");
+  assert.equal(s.pickup.address, "8470 Hwy 72 W, Madison, AL 35758");
+  assert.equal(s.pickup.phone, "(571) 343-0243");
+  assert.equal(s.pickup.tel, "tel:+15713430243");
+  const unit = s.units[0];
+  pay(s, reserve(s, "buyer", { [unit.id]: 1 }, "Pickup", unit.price));
+  for (const field of [s.pickup.business, s.pickup.address, s.pickup.phone])
+    assert.ok(s.mail[0].includes(field));
+});

@@ -1,3 +1,6 @@
+import type { Purchase } from "./pricing.ts";
+import { migrate } from "./migrate.ts";
+import { pickup, pickupSummary } from "./pickup.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -5,6 +8,8 @@ import { seed } from "./seed.ts";
 import type { Product } from "./catalog.ts";
 export type Unit = ReturnType<typeof seed>[number];
 export type Order = {
+  draft?: string;
+  purchase?: Purchase;
   id: string;
   owner: string;
   created: number;
@@ -32,6 +37,9 @@ export type Order = {
   paid?: number;
 };
 export type State = {
+  catalogVersion?: number;
+  wishlists?: Record<string, string[]>;
+  pickup: typeof pickup;
   units: Unit[];
   lots: {
     id: string;
@@ -52,14 +60,17 @@ export type State = {
   discount: number;
 };
 export function initial(): State {
+  const units = seed();
   return {
-    units: seed(),
+    pickup,
+    units,
+    catalogVersion: 2,
     lots: [
       {
         id: "SAMPLE",
         source: "GovDeals (demo)",
         date: "2025-01-01",
-        expenses: [60000, 0, 0, 0, 0],
+        expenses: [units.reduce((n, u) => n + u.cost * u.qty, 0), 0, 0, 0, 0],
         allocated: true,
       },
     ],
@@ -92,6 +103,8 @@ export function transaction<T>(
     );
     const row = db.prepare("select body from ledger where id=1").get();
     const s: State = row ? JSON.parse(String(row.body)) : initial();
+    migrate(s);
+    s.pickup = pickup;
     for (const o of s.orders)
       if (!o.stripe && o.status === "reserved" && o.expires <= Date.now())
         release(s, o);
@@ -118,6 +131,7 @@ export function publicItem(u: Unit): Product {
     included,
     compat,
     battery,
+    cosmetic,
     photos,
     stage,
   } = u;
@@ -133,6 +147,7 @@ export function publicItem(u: Unit): Product {
     included,
     compat,
     battery,
+    cosmetic,
     photos,
     stage,
   };
@@ -183,6 +198,7 @@ export function reserve(
       u &&
         Number.isInteger(qty) &&
         qty > 0 &&
+        qty <= 20 &&
         qty <= u.qty &&
         u.stage === "listed" &&
         (!u.external || u.bulk),
@@ -242,7 +258,11 @@ export function pay(s: State, o: Order, now = Date.now()) {
     const u = s.units.find((x) => x.id === l.id)!;
     if (!u.qty && !u.ebay) u.stage = "sold";
   }
-  s.mail.push("Order confirmed " + o.id);
+  s.mail.push(
+    "Order confirmed " +
+      o.id +
+      (o.method === "Pickup" ? " · " + pickupSummary : ""),
+  );
 }
 export function sellExternal(
   s: State,
@@ -291,7 +311,11 @@ export function sellExternal(
 }
 export function report(orders: Order[]) {
   const paid = orders.filter((o) => o.paid);
-  const revenue = paid.reduce((v, o) => v + o.total - o.refund, 0);
+  const revenue = paid.reduce(
+    (v, o) =>
+      v + Math.max(0, o.total - o.refund - (o.purchase?.taxAmount ?? 0)),
+    0,
+  );
   const cost = paid.reduce(
     (v, o) => v + o.lines.reduce((n, l) => n + l.cost * l.qty, 0),
     0,

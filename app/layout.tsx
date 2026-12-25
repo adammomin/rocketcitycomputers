@@ -1,9 +1,12 @@
+import { pickup } from "../lib/pickup";
 import "./style.css";
 export const metadata = {
   metadataBase: new URL("https://rocketcitycomputers.com"),
-  title: "Rocket City Computers | Huntsville, AL",
+  title: "Rocket City Computers | " + pickup.city,
   description:
-    "Shop electronics for shipping or appointment pickup in Huntsville, AL.",
+    "Shop electronics for shipping or appointment pickup in " +
+    pickup.city +
+    ".",
   icons: { icon: "/mark.svg" },
   robots: { index: false, follow: false },
 };

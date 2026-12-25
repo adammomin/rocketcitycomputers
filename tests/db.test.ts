@@ -1,3 +1,4 @@
+import { seed } from "../lib/seed.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ test("repeat migrations, deny customer reads and promotion, hold last unit once"
  create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
  create table storage.objects(bucket_id text);`);
     for (let i = 0; i < 2; i++)
-      for (const name of ["001_store", "002_storage"])
+      for (const name of ["001_store", "002_storage", "003_product_photos"])
         await db.exec(
           readFileSync("supabase/migrations/" + name + ".sql", "utf8"),
         );
@@ -30,6 +31,33 @@ test("repeat migrations, deny customer reads and promotion, hold last unit once"
       /permission denied/,
     );
     await db.exec("reset role");
+    // Exercise the relational photo schema with the same isolated demo seed.
+    await db.query(
+      "create temporary table samples as select value as item from jsonb_array_elements($1::jsonb)",
+      [JSON.stringify(seed())],
+    );
+    await db.exec(`
+     insert into units(id,lot,stage,web_qty,bulk)
+     select item->>'id',lots.id,'received',(item->>'qty')::int,(item->>'bulk')::boolean from samples cross join lots;
+     insert into products(id,title,condition,specs,price,cosmetic)
+     select item->>'id',item->>'name',item->>'grade',item->'specs',(item->>'price')::int,item->>'cosmetic' from samples;
+     insert into photos(product,object_key,alt,position,source)
+     select item->>'id',photo->>'url',photo->>'alt',ordinality-1,photo->>'source' from samples,jsonb_array_elements(item->'photos') with ordinality as p(photo,ordinality);
+    `);
+    assert.equal(
+      (
+        await db.query(
+          "select product from photos group by product having count(*)=10",
+        )
+      ).rows.length,
+      20,
+    );
+    await assert.rejects(
+      db.exec(
+        "insert into photos(product,object_key,alt,position) values('one','eleven','out of range',10)",
+      ),
+      /photo_slot_range/,
+    );
     const ids = (await db.query<{ id: string }>("select id from orders")).rows;
     const results = await Promise.allSettled(
       ids.map((o) => db.query("select rcc.hold($1,'one',1)", [o.id])),

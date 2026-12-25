@@ -11,30 +11,42 @@ for (const width of [375, 768, 1440])
     expect(await page.content()).not.toContain("SAMPLE-");
   });
 test("shop and pay", async ({ page, browser }) => {
+  page.setDefaultTimeout(30000);
   await page.goto("/");
-  await page.getByLabel("Search inventory").fill("M100");
+  await page.getByLabel("Search inventory").fill("65W");
   await page.getByRole("button", { name: "Search" }).click();
   await page.locator("[name=stock]").check();
   await page.getByText("Apply", { exact: true }).click();
-  await page.getByText("Logitech M100", { exact: true }).click();
+  await page.getByText("Lenovo 65W USB-C AC Adapter", { exact: true }).click();
   await page.getByText("Add to cart").click();
-  await page.getByText("Checkout", { exact: true }).click();
-  const d = page.locator("details").filter({ hasText: "USPS" });
-  await d.locator("summary").click();
+  await page.getByRole("button", { name: "Proceed to Checkout" }).click();
+  await expect(page.getByLabel("Credit/Debit Card")).toBeChecked();
+  await page.getByLabel("Billing address same as shipping").uncheck();
   for (const [k, v] of Object.entries({
-    street: "100 Sample St",
-    city: "Test",
-    state: "AL",
-    zip: "35801",
+    email: "demo@example.test",
+    phone: "2025550145",
+    name: "Demo Shopper",
+    deliverystreet: "100 Sample St",
+    deliverycity: "Test",
+    deliverystate: "AL",
+    deliveryzip: "35801",
+    billingname: "Demo Shopper",
+    billingstreet: "102 Sample St",
+    billingcity: "Test",
+    billingstate: "AL",
+    billingzip: "35801",
   }))
-    await d.locator("[name=" + k + "]").fill(v);
-  await d.getByRole("button").click();
-  await page.getByText("Simulate payment").click();
-  await expect(page.getByText("Order · paid")).toBeVisible();
+    if (k.endsWith("state"))
+      await page.locator("[name=" + k + "]").selectOption(v);
+    else await page.locator("[name=" + k + "]").fill(v);
+  await page.getByRole("button", { name: /Simulate Payment/ }).click();
+  await expect(page.getByText("Payment Confirmed")).toBeVisible();
+  await expect(page.getByText(/100 Sample St/)).toBeVisible();
+  await expect(page.locator(".receipt")).not.toContainText("102 Sample St");
   const guest = await browser.newPage();
   await guest.goto(page.url());
   await expect(guest.getByRole("heading", { name: "404" })).toBeVisible();
-  expect(await guest.content()).not.toContain("Logitech M100");
+  expect(await guest.content()).not.toContain("100 Sample St");
   await guest.goto("/admin");
   await expect(guest.getByText(/Restricted/)).toBeVisible();
   await guest.getByText(/Restricted/).click();

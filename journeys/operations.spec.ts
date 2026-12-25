@@ -109,7 +109,7 @@ test("carrier outage blocks rates and manual eBay allocation blocks web sale", a
 }) => {
   const api = page.request;
   await submit(api, "demoAdmin");
-  await submit(api, "cart", { id: "RCC-ACC-0008" });
+  await submit(api, "cart", { id: "RCC-CHA-0008" });
   await submit(api, "outage", { offline: "on" });
   try {
     const url = await submit(
@@ -121,7 +121,7 @@ test("carrier outage blocks rates and manual eBay allocation blocks web sale", a
         city: "Test",
         state: "AL",
         zip: "35801",
-        total: "2700",
+        total: "3700",
       },
       true,
     );

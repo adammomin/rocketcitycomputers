@@ -1,3 +1,4 @@
+import { ProductImage } from "./product-image";
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 import { type Product, categories } from "../lib/catalog";
@@ -100,8 +101,7 @@ export function Select({
   );
 }
 export function Artwork({ p }: { p: Product }) {
-  if (p.photos.length)
-    return <img src={p.photos[0].url} alt={p.photos[0].alt} />;
+  if (p.photos.length) return <ProductImage photo={p.photos[0]} lazy />;
   const i = categories.indexOf(p.category);
   return (
     <svg

@@ -28,3 +28,33 @@ In an isolated Supabase staging project, run both migrations and implement a ser
 1. Replace demo sessions and ledger with verified Supabase Auth, MFA, real reset delivery, guest token recovery and transactional Postgres workflows. Add persistent audit and rate limits. Complete admin customer editing, repair evidence enforcement, bulk receiving/returns, photo publication gates, conflict resolution and settings.
 2. Verify sandbox Checkout, tax registrations, async failures, reconciliation jobs, fees, partial refunds and disputes. Bind Shippo quotes to verified addresses and packed parcels. Complete carrier review, label generation, printable slips and idempotent Resend retries. Current fixed shipping, labels, tracking entry, refunds and email are local simulations. No automated eBay sync.
 3. Implement approved policies, contact routing, publishable product structured data, indexing, richer spec filters and mobile drawer, gallery and accessibility validation. Verify hPanel, secrets, monitoring, backups, restore and rollback. Follow DEPLOYMENT.md before launch.
+
+## Public pickup contact update
+
+FallSoft Computer · 8470 Hwy 72 W, Madison, AL 35758 · (571) 343-0243
+
+Appointment-only pickup details now come from lib/pickup.ts. Shipping origin, return address and private access instructions remain separate. TypeScript, production build, lint and 9/9 tests passed. Checked the rendered homepage, product, contact and pickup routes for the business name, address, displayed phone and telephone link. The full browser suite was not repeated for this change.
+
+## Catalog and gallery update
+
+The local SQLite ledger was backed up under .local before the v2 fixture upgrade. Verified 20 demo listings and 200 image references. Nine AI-generated contact sheets were packaged as 90 local WebPs. Representative sets are shared within device families. None are evidence of real condition. The photo editor supports ten slots, browser upload, public HTTPS image links, primary selection, reordering, removal, replacement and photo provenance. Existing photo reads remain supported.
+
+All 13 Node tests passed including a disposable PGlite run of the three migrations twice, 20 product rows, 200 gallery rows, rejection of an eleventh position, metadata removal and all three upload formats. All nine browser journeys passed across runs. The all-product gallery check loaded 200 thumbnails. After fixing the early-click issue and deferring closed editors, the targeted admin replacement and shipping journeys passed on a fresh test ledger. The URL workflow used a local stock URL. Third-party uptime is outside the store's control.
+
+Next staging task remains verifying the migrations in hosted Supabase and implementing its private storage adapter. Do not seed demo stock into a live store.
+Final lint, TypeScript and production build passed after restarting the build outside the restricted file cleanup environment.
+
+## Local storefront and checkout
+
+Cleared the stale Next cache and removed the four-card homepage limit. The local SQLite demo has 20 products with ten photos each. Product pages, cart and checkout use the shared FallSoft pickup details. Guest wishlist storage merges on sign-in. Checkout reserves stock for 30 minutes. Online simulation consumes it on payment and pickup reserves it for 24 hours pending admin collection or cancellation.
+
+Verified card delivery, PayPal Pay Later with ROCKET10, mobile pickup with MADISON15, guest persistence, signed-in wishlist sync in a second session and responsive layouts. Browser purchases used an isolated demo ledger. Live payments, tax calculation and fulfillment remain disabled.
+
+## Ground shipping and sales tax
+Shared ZIP tier and Alabama tax estimates now replace the fixed storefront rate. SQLite stores validated quotes. Optional local PocketBase replication is disabled without configuration. Six browser checks passed including pickup, Alabama delivery, Hawaii, Pay Later and responsive layouts.
+
+## PocketBase and PayPal checkout
+
+Added the locked PocketBase collections, transactional stock hook and RCC-TEST-001 verification listing. Pricing comes from the private catalog. PayPal create, approval checks, capture verification and retry handling use Orders v2. Pickup accepts prepaid orders and cash. Receipt retrieval is scoped to the original browser session. Setup and reconciliation notes are in README.md.
+
+Verified six demo browser checks plus an isolated PocketBase cash journey, stock decrement, duplicate completion and receipt isolation. All 21 tests, lint and typecheck passed. PayPal credentials were unavailable. No provider or live payment was attempted. Leave PAYPAL_ENVIRONMENT=sandbox pending merchant verification.

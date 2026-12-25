@@ -1,3 +1,6 @@
+import PhotoEditor from "./photo-editor";
+import { photoStatus } from "../lib/catalog";
+import PickupDetails from "./pickup-details";
 import { report, type State } from "../lib/db";
 import { categories, grades, tests, money, central } from "../lib/catalog";
 import { Form, Field, Select, Button } from "./ui";
@@ -13,6 +16,7 @@ export default function Admin({
   const lots = s.lots.filter((l) => !l.allocated);
   const orders = s.orders.filter(
     (o) =>
+      !o.draft &&
       (!q.channel || o.channel === q.channel) &&
       (!q.from || o.created >= Date.parse(q.from)) &&
       (!q.to || o.created < Date.parse(q.to) + 86400000),
@@ -52,6 +56,23 @@ export default function Admin({
           <p>
             {o.method} · {o.tracking} {o.slot && central(o.slot) + " CT"}
           </p>
+          {o.method === "Pickup" && <PickupDetails />}
+          {o.purchase && (
+            <>
+              <p>
+                {o.purchase.email} · {o.purchase.phone} · {o.purchase.payment}
+              </p>
+              {o.purchase.delivery && (
+                <p>{Object.values(o.purchase.delivery).join(", ")}</p>
+              )}
+              {o.purchase.payment === "cash" && o.status === "reserved" && (
+                <>
+                  <Form a="collect" id={o.id} label="Record cash and handoff" />
+                  <Form a="cancelCash" id={o.id} label="Cancel reservation" />
+                </>
+              )}
+            </>
+          )}
           {o.paid && o.channel === "web" && (
             <>
               {o.status === "paid" &&
@@ -139,97 +160,99 @@ export default function Admin({
       {s.units
         .slice()
         .reverse()
-        .map((u) => (
-          <details key={u.id} id={u.id}>
-            <summary>
-              {u.id} · {u.name} · {u.stage} · Web {u.qty} / eBay {u.ebay}
-            </summary>
-            <p>
-              Serial {u.serial} · Lot {u.lot} · Cost {money(u.cost)} ·{" "}
-              {u.inspection} · {u.history.join(" / ")}
-            </p>
-            <Form a="inspect" id={u.id} label="Save inspection & edits">
-              <Field k="repair" label="Repair evidence" required={false} />
-              <Select k="grade" options={grades} value={u.grade} />
-              {tests.map((k) => (
-                <Select
-                  key={k}
-                  k={k}
-                  options={["unknown", "pass", "fail", "N/A"]}
-                />
-              ))}
-              {(
-                [
-                  "specs",
-                  "defects",
-                  "included",
-                  "compat",
-                  "battery",
-                  "wipe",
-                ] as const
-              ).map((k) => (
-                <Field key={k} k={k} value={u[k]} />
-              ))}
-              {(["price", "parts", "labor"] as const).map((k) => (
-                <Field key={k} k={k} value={u[k]} type="number" />
-              ))}
-              <label>
-                <input type="checkbox" name="safe" /> Unlocked, safe and
-                sanitization documented
-              </label>
-            </Form>
-            <Form a="upload" id={u.id}>
-              <Field k="alt" />
-              <input
-                name="photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                required
-              />
-            </Form>
-            {u.photos.map((p, i) => (
-              <div key={p.url}>
-                <img width="110" src={p.url} alt={p.alt} />
-                {["first", "delete"].map((a) => (
-                  <Form key={a} a={a} id={u.id}>
-                    <input name="index" type="hidden" value={i} />
-                  </Form>
-                ))}
-              </div>
-            ))}
-            <details>
-              <summary>Preview</summary>
-              {u.name} · {u.specs} · {money(u.price)} · {u.grade} · {u.defects}{" "}
-              · {u.included}
+        .map((u) =>
+          u.id === "RCC-TEST-001" ? (
+            <details key={u.id}>
+              <summary>
+                {u.id} · {u.name} · {money(u.price)} · Web {u.qty}
+              </summary>
+              <p>{u.specs}</p>
+              <p>
+                Manage this verification SKU in the private PocketBase
+                dashboard.
+              </p>
             </details>
-            <Form a="publish" id={u.id} />
-            <Form a="archive" id={u.id} />
-            {u.external ? (
-              <>
-                <a href={"https://www.ebay.com/itm/" + u.external}>
-                  eBay {u.external}
-                </a>
-                <Form a="sale" id={u.id} label="Record eBay sale">
-                  <Field k="date" type="date" />
-                  {["price", "fee", "label"].map((k) => (
-                    <Field key={k} k={k} type="number" />
-                  ))}
-                </Form>
-                <Form a="end" id={u.id}>
-                  <label>
-                    <input name="ended" type="checkbox" required /> I confirmed
-                    the external listing ended
-                  </label>
-                </Form>
-              </>
-            ) : (
-              <Form a="ebay" id={u.id} label="Allocate to eBay">
-                <Field k="external" label="Manual eBay ID" />
-                <Field k="qty" value={1} type="number" />
+          ) : (
+            <details key={u.id} id={u.id} open={q.edit === u.id}>
+              <summary>
+                {u.id} · {u.name} · {u.stage} · Web {u.qty} / eBay {u.ebay}{" "}
+                <small>
+                  {photoStatus(u.photos)} · {u.photos.length}/10
+                </small>
+              </summary>
+              <p>
+                Serial {u.serial} · Lot {u.lot} · Cost {money(u.cost)} ·{" "}
+                {u.inspection} · {u.history.join(" / ")}
+              </p>
+              <Form a="inspect" id={u.id} label="Save inspection & edits">
+                <Field k="repair" label="Repair evidence" required={false} />
+                <Select k="grade" options={grades} value={u.grade} />
+                {tests.map((k) => (
+                  <Select
+                    key={k}
+                    k={k}
+                    options={["unknown", "pass", "fail", "N/A"]}
+                  />
+                ))}
+                {(
+                  [
+                    "specs",
+                    "defects",
+                    "included",
+                    "compat",
+                    "battery",
+                    "wipe",
+                  ] as const
+                ).map((k) => (
+                  <Field key={k} k={k} value={u[k]} />
+                ))}
+                {(["price", "parts", "labor"] as const).map((k) => (
+                  <Field key={k} k={k} value={u[k]} type="number" />
+                ))}
+                <label>
+                  <input type="checkbox" name="safe" /> Unlocked, safe and
+                  sanitization documented
+                </label>
               </Form>
-            )}
-          </details>
-        ))}
+              <PhotoEditor
+                id={u.id}
+                photos={u.photos}
+                revision={u.history.length}
+              />
+              <details>
+                <summary>Preview</summary>
+                {u.name} · {u.specs} · {money(u.price)} · {u.grade} ·{" "}
+                {u.defects} · {u.included}
+              </details>
+              <Form a="publish" id={u.id} />
+              <Form a="archive" id={u.id} />
+              {u.external ? (
+                <>
+                  <a href={"https://www.ebay.com/itm/" + u.external}>
+                    eBay {u.external}
+                  </a>
+                  <Form a="sale" id={u.id} label="Record eBay sale">
+                    <Field k="date" type="date" />
+                    {["price", "fee", "label"].map((k) => (
+                      <Field key={k} k={k} type="number" />
+                    ))}
+                  </Form>
+                  <Form a="end" id={u.id}>
+                    <label>
+                      <input name="ended" type="checkbox" required /> I
+                      confirmed the external listing ended
+                    </label>
+                  </Form>
+                </>
+              ) : (
+                <Form a="ebay" id={u.id} label="Allocate to eBay">
+                  <Field k="external" label="Manual eBay ID" />
+                  <Field k="qty" value={1} type="number" />
+                </Form>
+              )}
+            </details>
+          ),
+        )}
       <h2>Settings</h2>
       <Form a="discount">
         <Field k="percent" value={s.discount} type="number" />
