@@ -1,3 +1,4 @@
+import HomeHero from "../home-hero";
 import StoreReceipt from "../store-receipt";
 import { initial } from "../../lib/db";
 import { loadCatalog } from "../../lib/store-catalog";
@@ -30,7 +31,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   UserRound,
-  ArrowRight,
   MapPin,
   Truck,
   Laptop,
@@ -211,27 +211,7 @@ export default async function Page({ params, searchParams }: Props) {
     if (!route)
       return (
         <>
-          <section className="hero">
-            <div>
-              <div className="eyebrow">
-                <span /> Refurbished electronics
-              </div>
-              <h1>
-                Quality Tech.
-                <br />
-                <em>Smarter Prices.</em>
-              </h1>
-              <p>
-                Shop used and refurbished electronics for delivery or local
-                pickup by appointment.
-              </p>
-              <Button asChild>
-                <Link href={cat("Laptops")}>
-                  Shop laptops <ArrowRight size={18} />
-                </Link>
-              </Button>
-            </div>
-          </section>
+          <HomeHero />
 
           <div className="categories">
             {groups

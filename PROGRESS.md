@@ -66,3 +66,7 @@ Online payments default off. Without a connected store the production preview us
 ## Home pickup card and catalog search
 
 Moved public pickup details into the last home card and linked inquiry and receipt actions to /#pickup-info. Split brand and model filters from the header query. Added inclusive price parsing, availability matching, a search summary, clear actions and suggestions. Lint, typecheck, production build, 24 unit tests and both new Chrome journeys passed. Verified the populated preview checkout opens the home card and still blocks payment requests.
+
+## Homepage carousel review
+
+Replaced the home hero only, using four adapted illustrative concepts, three WebP sizes per scene and hero-local buying guides. No production publication. Playwright passed at 1440, 820 and 390 pixels plus six-second rotation and pause checks. Approval screenshots are outside the repository in hero-approval.

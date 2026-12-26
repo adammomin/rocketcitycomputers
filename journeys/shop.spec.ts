@@ -3,7 +3,9 @@ for (const width of [375, 768, 1440])
   test("layout " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 920 });
     await page.goto("/");
-    await expect(page.getByText("Shop laptops")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Laptop highlights" }),
+    ).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus")).toHaveCount(1);
     await page.screenshot({ path: "test-results/" + width + ".png" });
