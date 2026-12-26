@@ -52,7 +52,7 @@ for (const cash of [true, false])
           page.getByLabel("Cash on Pickup", { exact: true }),
         ).toBeChecked();
         await expect(page.locator("[name=deliverystreet]")).toHaveCount(0);
-        await expect(page.locator("main")).toContainText("8470 Hwy 72 W");
+        await expect(page.locator("main")).toContainText("Pickup Info");
         await page
           .getByRole("button", { name: "Place Pickup Order (Pay Cash)" })
           .click();
@@ -84,7 +84,7 @@ for (const cash of [true, false])
         cash ? "Balance due at pickup $25.07" : "PayPal Pay Later",
       );
       await expect(page.locator(".receipt")).toContainText(
-        cash ? "Get Directions" : "SIM-",
+        cash ? "Pickup Info" : "SIM-",
       );
       await expect(page.locator('header a[href="/cart"] b')).toHaveText("0");
       expect(await page.evaluate(() => document.body.scrollWidth)).toBe(

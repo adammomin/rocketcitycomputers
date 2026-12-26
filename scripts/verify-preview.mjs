@@ -38,7 +38,7 @@ try {
   console.log("Delivery", await page.locator(".grand").innerText());
   await page.getByRole("button", { name: "Local Pickup inquiry" }).click();
   await page
-    .locator('a[href^="tel:"]')
+    .locator('a[href="/#pickup-info"]')
     .filter({ hasText: "Local Pickup inquiry" })
     .waitFor();
   console.log("Pickup", await page.locator(".grand").innerText());

@@ -485,13 +485,7 @@ summary:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-footer .pickup-details {
-  width: min(1200px, 92%);
-  margin: 0 auto 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-}
+
 .viewer {
   width: 100%;
 }
@@ -637,17 +631,6 @@ footer .pickup-details {
   }
 }
 
-.pickup-strip .pickup-details {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  padding: 12px;
-  background: #f1f5f9;
-  border-radius: 10px;
-  font-size: 14px;
-}
 .card-cart form {
   margin: 0;
 }
@@ -664,9 +647,7 @@ article > a {
   .top {
     gap: 9px;
   }
-  .pickup-strip .pickup-details {
-    text-align: center;
-  }
+
   .card-cart button {
     padding: 8px;
   }
@@ -964,9 +945,106 @@ article > a {
   }
 }
 
-.rate-tier{display:inline-block;border-radius:1rem;padding:.2rem .65rem;background:#def5ef;color:#105746;font-size:.85rem;font-weight:600;margin-bottom:.6rem}
+.rate-tier {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0.2rem 0.65rem;
+  background: #def5ef;
+  color: #105746;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
 
-.pay-loading:before{content:"";display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pay-spin .8s linear infinite;margin-right:.65rem}@keyframes pay-spin{to{transform:rotate(360deg)}}
-.checkout-grid>div{min-width:0}.checkout-grid>div>section{padding:1rem;background:white;border-radius:12px}
+.pay-loading:before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: pay-spin 0.8s linear infinite;
+  margin-right: 0.65rem;
+}
+@keyframes pay-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.checkout-grid > div {
+  min-width: 0;
+}
+.checkout-grid > div > section {
+  padding: 1rem;
+  background: white;
+  border-radius: 12px;
+}
 
-section:has(iframe)>.card-unavailable{display:none}
+section:has(iframe) > .card-unavailable {
+  display: none;
+}
+
+#pickup-info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  scroll-margin-top: 24px;
+}
+#pickup-info .pickup-details {
+  margin-bottom: 0;
+  gap: 8px;
+}
+.top form,
+.search-box {
+  min-width: 0;
+}
+.search-box {
+  position: relative;
+  flex: 1;
+}
+.top .search-box input {
+  padding-right: 40px;
+  border-radius: 8px 0 0 8px;
+  font-size: 15px;
+}
+.top button.erase {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #475569;
+  background: transparent;
+  border-radius: 50%;
+}
+.top button.erase:hover {
+  background: #e2e8f0;
+}
+.search-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 9px 16px;
+  color: #1e3a8a;
+  border-radius: 20px;
+  font-size: 14px;
+  max-width: 100%;
+  margin: 4px 0 18px;
+}
+.search-summary a,
+.empty-search a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.empty-search {
+  padding: 24px 0;
+}

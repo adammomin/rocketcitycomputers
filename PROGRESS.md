@@ -62,3 +62,7 @@ Verified six demo browser checks plus an isolated PocketBase cash journey, stock
 ## Hostinger preview
 
 Online payments default off. Without a connected store the production preview uses public listing details and cookie-backed baskets, with no demo ledger or online order submission. Local pickup opens a phone inquiry. Build, lint, typecheck and 22 tests passed. With production running on 127.0.0.1:35493 and no store or payment credentials, node scripts/verify-preview.mjs passed in Chrome, including checkout estimates and blocked create/capture requests. Hostinger deployment remains unverified.
+
+## Home pickup card and catalog search
+
+Moved public pickup details into the last home card and linked inquiry and receipt actions to /#pickup-info. Split brand and model filters from the header query. Added inclusive price parsing, availability matching, a search summary, clear actions and suggestions. Lint, typecheck, production build, 24 unit tests and both new Chrome journeys passed. Verified the populated preview checkout opens the home card and still blocks payment requests.

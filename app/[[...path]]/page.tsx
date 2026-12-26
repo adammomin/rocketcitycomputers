@@ -22,13 +22,13 @@ import Checkout from "../checkout";
 import Receipt from "../receipt";
 import { activeHold } from "../../lib/checkout";
 import PickupDetails from "../pickup-details";
-import { pickup } from "../../lib/pickup";
+import SearchBar from "../search-bar";
+import { identity, parseSearch, matchesSearch } from "../../lib/search";
 import { sandboxEnabled } from "../../lib/providers";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  Search,
   UserRound,
   ArrowRight,
   MapPin,
@@ -98,7 +98,7 @@ export default async function Page({ params, searchParams }: Props) {
       <main>
         <h1>Rocket City Computers</h1>
         <p>Online ordering is currently unavailable.</p>
-        <PickupDetails />
+        <Link href="/#pickup-info">Pickup Info</Link>
       </main>
     );
   const [route = "", id = "", receiptId = ""] = (await params).path || [],
@@ -189,6 +189,24 @@ export default async function Page({ params, searchParams }: Props) {
       </p>
     );
   }
+  const browsing = ["shop", "search", "category"].includes(route);
+  const query = browsing ? String(q.q ?? "") : "";
+  const filters: Record<string, string> = {};
+  if (browsing)
+    for (const k of [
+      "brand",
+      "model",
+      "spec",
+      "grade",
+      "stock",
+      "min",
+      "max",
+      "sort",
+    ])
+      if (q[k]) filters[k] = String(q[k]);
+  const action =
+    route === "category" ? "/category/" + encodeURIComponent(id) : "/search";
+  const clearUrl = action + "?" + new URLSearchParams(filters);
   function content() {
     if (!route)
       return (
@@ -196,7 +214,7 @@ export default async function Page({ params, searchParams }: Props) {
           <section className="hero">
             <div>
               <div className="eyebrow">
-                <span /> {pickup.city.toUpperCase()}
+                <span /> Refurbished electronics
               </div>
               <h1>
                 Quality Tech.
@@ -214,9 +232,7 @@ export default async function Page({ params, searchParams }: Props) {
               </Button>
             </div>
           </section>
-          <div className="pickup-strip">
-            <PickupDetails />
-          </div>
+
           <div className="categories">
             {groups
               .filter((k) => k !== "Clearance")
@@ -249,37 +265,53 @@ export default async function Page({ params, searchParams }: Props) {
           </div>
           {grid(available)}
           <div className="split">
-            {["Condition guide", "Shipping", "Pickup"].map((name, i) => (
+            {["Condition guide", "Shipping"].map((name, i) => (
               <section key={name}>
-                {i === 1 ? <Truck /> : i === 2 ? <MapPin /> : <Laptop />}
+                {i === 1 ? <Truck /> : <Laptop />}
                 <h3>
                   <Link href={"/" + slug(name)}>{name}</Link>
                 </h3>
                 <p>{pages[name]}</p>
               </section>
             ))}
+            <section id="pickup-info" aria-labelledby="pickup-heading">
+              <MapPin />
+              <h3 id="pickup-heading">Pickup Info</h3>
+              <PickupDetails />
+            </section>
           </div>
         </>
       );
     if (["shop", "category", "search"].includes(route)) {
       const category = categories.find((k) => slug(k) === id);
       if (route === "category" && !category) notFound();
-      const list = products.filter(
-        (p) =>
+      const parsed = parseSearch(query);
+      const summary = [
+        parsed.keywords.length
+          ? 'Showing results for: "' + parsed.keywords.join(" ") + '"'
+          : "",
+        parsed.min !== undefined ? "Min Price: $" + parsed.min / 100 : "",
+        parsed.max !== undefined ? "Max Price: $" + parsed.max / 100 : "",
+        parsed.available ? "In stock" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const contains = (s: string, x: string) =>
+        !x || s.toLowerCase().includes(String(x).trim().toLowerCase());
+      const list = products.filter((p) => {
+        const { brand, model } = identity(p);
+        return (
           (!category || p.category === category) &&
           (!q.grade || p.grade === q.grade) &&
-          (!q.stock || p.qty) &&
+          (!q.stock || p.qty > 0) &&
           (!q.max || price(p) <= Number(q.max) * 100) &&
           (!q.min || price(p) >= Number(q.min) * 100) &&
-          [q.q, q.spec].every(
-            (x) =>
-              !x ||
-              [p.name, p.specs, p.compat]
-                .join(" ")
-                .toLowerCase()
-                .includes(String(x).toLowerCase()),
-          ),
-      );
+          contains(brand, q.brand) &&
+          contains(model, q.model) &&
+          contains([p.specs, p.compat].join(" "), q.spec) &&
+          matchesSearch(p, parsed, price(p))
+        );
+      });
       if (q.sort)
         list.sort(
           (a, b) => (price(a) - price(b)) * (q.sort === "high" ? -1 : 1),
@@ -290,13 +322,10 @@ export default async function Page({ params, searchParams }: Props) {
           <h1>{category || "Shop all"}</h1>
           <details className="filters" open>
             <summary>Filters & sorting</summary>
-            <form>
-              <Field
-                k="q"
-                label="Model or brand"
-                value={q.q}
-                required={false}
-              />
+            <form key={JSON.stringify(filters)}>
+              {query && <input type="hidden" name="q" value={query} />}
+              <Field k="brand" label="Brand" value={q.brand} required={false} />
+              <Field k="model" label="Model" value={q.model} required={false} />
               <Field
                 k="spec"
                 label="Specs or compatibility"
@@ -339,12 +368,35 @@ export default async function Page({ params, searchParams }: Props) {
                 In stock
               </label>
               <Button>Apply</Button>
-              <Link href={category ? cat(category) : "/shop"}>
+              <Link
+                href={
+                  (category ? cat(category) : "/shop") +
+                  (query ? "?" + new URLSearchParams({ q: query }) : "")
+                }
+              >
                 Clear filters
               </Link>
             </form>
           </details>
-          {grid(list.slice((n - 1) * 8, n * 8))}
+          {query && (
+            <div className="search-summary">
+              <span>{summary || "All products"}</span>
+              <Link href={clearUrl}>Clear search</Link>
+            </div>
+          )}
+          {list.length ? (
+            grid(list.slice((n - 1) * 8, n * 8))
+          ) : (
+            <section className="empty-search">
+              <h2>No products matched your search</h2>
+              <p>
+                Try{" "}
+                <Link href="/search?q=laptop+under+300">laptop under 300</Link>{" "}
+                or <Link href="/search?q=under+100">under 100</Link>, or{" "}
+                <Link href="/shop">browse all products</Link>.
+              </p>
+            </section>
+          )}
           <nav>
             {Array.from({ length: Math.ceil(list.length / 8) }, (_, i) => (
               <Link
@@ -410,7 +462,7 @@ export default async function Page({ params, searchParams }: Props) {
                     ? "Ground delivery or local pickup by appointment"
                     : "Simulated standard delivery or cash pickup by appointment"}
             </p>
-            <PickupDetails />
+            <Link href="/#pickup-info">Pickup Info</Link>
             <Link href="/returns">Returns</Link> ·{" "}
             <Link href="/warranty">Warranty</Link>
           </section>
@@ -483,7 +535,9 @@ export default async function Page({ params, searchParams }: Props) {
               )}
             </>
           )}
-          {o.method === "Pickup" && <PickupDetails />}
+          {o.method === "Pickup" && (
+            <Link href="/#pickup-info">Pickup Info</Link>
+          )}
           {o.slot && (
             <p>
               {central(o.slot)} CT ·{" "}
@@ -590,7 +644,7 @@ export default async function Page({ params, searchParams }: Props) {
         <h1>{title}</h1>
         <p>{pages[title]}</p>
         {["contact", "pickup", "faq", "about"].includes(route) && (
-          <PickupDetails />
+          <Link href="/#pickup-info">Pickup Info</Link>
         )}
         {demo() &&
           route === "contact" &&
@@ -635,17 +689,12 @@ export default async function Page({ params, searchParams }: Props) {
             <img src="/mark.svg" width="43" height="43" alt="" />
             Rocket City<span>Computers</span>
           </Link>
-          <form action="/search" role="search">
-            <input
-              name="q"
-              aria-label="Search inventory"
-              placeholder="Search laptops, monitors, accessories…"
-              defaultValue={q.q}
-            />
-            <button aria-label="Search">
-              <Search size={20} />
-            </button>
-          </form>
+          <SearchBar
+            key={action + ":" + query}
+            query={query}
+            filters={filters}
+            action={action}
+          />
           {demo() && !exclusive() && (
             <Link href="/account" aria-label="Account">
               <UserRound />
@@ -665,7 +714,6 @@ export default async function Page({ params, searchParams }: Props) {
       </header>
       <main>{content()}</main>
       <footer>
-        <PickupDetails />
         <nav>
           {[
             ...Object.keys(pages),

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { environment, ownerOf, store, type Stored } from "../lib/store";
 import { money } from "../lib/catalog";
 import { taxLabel } from "../lib/rates";
-import PickupDetails from "./pickup-details";
+
 import Link from "next/link";
 export default async function StoreReceipt({
   orderId,
@@ -53,12 +53,7 @@ export default async function StoreReceipt({
           </p>
         )}
         {pickup ? (
-          <>
-            <PickupDetails />
-            <a href="https://www.google.com/maps/search/?api=1&query=8470+Hwy+72+W+Madison+AL+35758">
-              Get Directions
-            </a>
-          </>
+          <Link href="/#pickup-info">Pickup Info</Link>
         ) : (
           a && (
             <address>

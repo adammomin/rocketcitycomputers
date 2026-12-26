@@ -3,8 +3,6 @@ import Link from "next/link";
 import type { Order } from "../lib/db";
 import { money, central } from "../lib/catalog";
 import { methods } from "../lib/pricing";
-import { pickup } from "../lib/pickup";
-import PickupDetails from "./pickup-details";
 export default function Receipt({ order: o }: { order: Order }) {
   const info = o.purchase!,
     address = info.delivery,
@@ -34,8 +32,7 @@ export default function Receipt({ order: o }: { order: Order }) {
       </p>
       {o.method === "Pickup" ? (
         <>
-          <h2>Pickup Location</h2>
-          <PickupDetails />
+          <Link href="/#pickup-info">Pickup Info</Link>
           {pending && (
             <>
               <h3>Balance due at pickup {money(o.total)}</h3>
@@ -44,16 +41,6 @@ export default function Receipt({ order: o }: { order: Order }) {
                 Reservation expires {central(new Date(o.expires).toISOString())}{" "}
                 CT.
               </p>
-              <a
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  "https://www.google.com/maps/search/?api=1&query=" +
-                  encodeURIComponent(pickup.address)
-                }
-              >
-                Get Directions ↗
-              </a>
             </>
           )}
         </>

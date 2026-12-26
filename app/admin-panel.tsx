@@ -1,6 +1,6 @@
 import PhotoEditor from "./photo-editor";
 import { photoStatus } from "../lib/catalog";
-import PickupDetails from "./pickup-details";
+import { pickupSummary } from "../lib/pickup";
 import { report, type State } from "../lib/db";
 import { categories, grades, tests, money, central } from "../lib/catalog";
 import { Form, Field, Select, Button } from "./ui";
@@ -56,7 +56,7 @@ export default function Admin({
           <p>
             {o.method} · {o.tracking} {o.slot && central(o.slot) + " CT"}
           </p>
-          {o.method === "Pickup" && <PickupDetails />}
+
           {o.purchase && (
             <>
               <p>
@@ -269,7 +269,10 @@ export default function Admin({
       </details>
       <details>
         <summary>Simulated email and contact log</summary>
-        {[...s.mail, ...s.messages].map((x, i) => (
+        {[
+          ...s.mail.map((line) => line.replace(" · " + pickupSummary, "")),
+          ...s.messages,
+        ].map((x, i) => (
           <p key={i}>{x}</p>
         ))}
       </details>

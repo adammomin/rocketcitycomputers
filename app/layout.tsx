@@ -1,12 +1,8 @@
-import { pickup } from "../lib/pickup";
 import "./style.css";
 export const metadata = {
   metadataBase: new URL("https://rocketcitycomputers.com"),
-  title: "Rocket City Computers | " + pickup.city,
-  description:
-    "Shop electronics for shipping or appointment pickup in " +
-    pickup.city +
-    ".",
+  title: "Rocket City Computers",
+  description: "Shop electronics for shipping or pickup by appointment.",
   icons: { icon: "/mark.svg" },
   robots: { index: false, follow: false },
 };

@@ -7,8 +7,6 @@ import { CartLines, send, useBasket } from "./basket";
 import { money, central } from "../lib/catalog";
 import { validZip, states, taxLabel, insuredLabel } from "../lib/rates";
 import { methods, discountFor, totals, type Payment } from "../lib/pricing";
-import { pickup as storePickup } from "../lib/pickup";
-import PickupDetails from "./pickup-details";
 function AddressFields({
   prefix,
   estimate = false,
@@ -292,24 +290,21 @@ export default function Checkout({
                     {local
                       ? preview
                         ? "Local Pickup inquiry"
-                        : "Local Pickup (Madison, AL)"
+                        : "Local Pickup"
                       : "Ship to Address"}
                   </button>
                 ))}
               </div>
               {pickup ? (
                 <>
-                  <PickupDetails />
+                  <Link href="/#pickup-info">Pickup Info</Link>
                   {preview ? (
                     <p>
                       Call with the product name or SKU. Your reservation is
                       confirmed only after you speak with us.
                     </p>
                   ) : (
-                    <p>
-                      {process.env.NEXT_PUBLIC_PICKUP_LOCATION} · Bring your
-                      order ID for pickup by appointment.
-                    </p>
+                    <p>Bring your order ID for pickup by appointment.</p>
                   )}
                 </>
               ) : (
@@ -370,8 +365,8 @@ export default function Checkout({
                   ))}
                 {payment === "cash" && (
                   <p>
-                    Pay exact cash at pickup in Madison, AL. Your order is
-                    reserved immediately.
+                    Pay exact cash at pickup. Your order is reserved
+                    immediately.
                   </p>
                 )}
                 {connected && !online && payment !== "cash" && (
@@ -479,10 +474,9 @@ export default function Checkout({
             </p>
           )}
           {preview ? (
-            <a className="btn primary" href={storePickup.tel}>
-              {pickup ? "Local Pickup inquiry" : "Contact us"} ·{" "}
-              {storePickup.phone}
-            </a>
+            <Link className="btn primary" href="/#pickup-info">
+              {pickup ? "Local Pickup inquiry" : "Contact us"}
+            </Link>
           ) : (
             (!connected || payment === "cash") && (
               <button
