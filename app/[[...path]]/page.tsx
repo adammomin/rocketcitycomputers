@@ -184,7 +184,7 @@ export default async function Page({ params, searchParams }: Props) {
                   </small>
                   <span className="stock">
                     {p.qty
-                      ? (previewCatalog() || s.previewItems)
+                      ? (previewCatalog() || p.sample)
                         ? "Sample"
                         : "In stock"
                       : "Unavailable"}
@@ -266,7 +266,7 @@ export default async function Page({ params, searchParams }: Props) {
           </div>
           <div className="row">
             <h2>
-              {(previewCatalog() || s.previewItems) ? "Preview catalog" : "Available inventory"} (
+              {previewCatalog() ? "Preview catalog" : available.some(p=>p.sample) ? "Product catalog" : "Available inventory"} (
               {available.length})
             </h2>
             <Link href="/shop">Shop all →</Link>
@@ -443,8 +443,8 @@ export default async function Page({ params, searchParams }: Props) {
             {editItem(p)}
             <p>
               {p.qty
-                ? (previewCatalog() || s.previewItems)
-                  ? "Confirm availability by phone"
+                ? (previewCatalog() || p.sample)
+                  ? "Sample · Confirm availability by phone"
                   : p.qty + " available"
                 : "Unavailable"}{" "}
               · Item #{p.itemNumber || p.id}
@@ -687,7 +687,7 @@ export default async function Page({ params, searchParams }: Props) {
       }))}
     >
       <div className="banner">
-        {(previewCatalog() || s.previewItems)
+        {previewCatalog()
           ? "Preview catalog · Call to confirm availability and pricing"
           : preview
             ? "Online payments paused · Pickup inquiries welcome"

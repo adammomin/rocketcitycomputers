@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { seed } from "./seed.ts";
 import type { Product } from "./catalog.ts";
 export type Unit = Omit<ReturnType<typeof seed>[number], "cosmetic"> & {
+  sample?: boolean;
   itemNumber?: string;
   originalCents?: number;
   notes?: string;
@@ -43,7 +44,6 @@ export type Order = {
   paid?: number;
 };
 export type State = {
-  previewItems?:boolean;
   catalogVersion?: number;
   wishlists?: Record<string, string[]>;
   pickup: typeof pickup;
@@ -164,6 +164,7 @@ export function publicItem(u: Unit): Product {
     compat,
     battery,
     cosmetic,
+    sample,
     itemNumber,
     originalCents,
     notes,
@@ -183,6 +184,7 @@ export function publicItem(u: Unit): Product {
     compat,
     battery,
     cosmetic,
+    sample,
     itemNumber,
     originalCents,
     notes,

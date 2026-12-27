@@ -1,7 +1,8 @@
 import { mysqlEnabled } from "../../../../../lib/store";
-import { backend } from "../../../../../lib/inventory";
+import type { NextRequest } from "next/server";
+import { backend, adminCookie } from "../../../../../lib/inventory";
 export async function GET(
-  _: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ record: string; name: string }> },
 ) {
   const { record, name } = await params;
@@ -10,6 +11,7 @@ export async function GET(
   if (mysqlEnabled())
     return (await import("../../../../../lib/mysql")).image(
       "/api/item-photo/" + record + "/" + name,
+      request.cookies.get(adminCookie)?.value,
     );
   const r = await fetch(backend("/api/files/products/" + record + "/" + name), {
     redirect: "error",

@@ -1,24 +1,8 @@
 import { initial, type State } from "./db";
-import {
-  mysqlEnabled,
-  gateway,
-  catalog,
-  exclusive,
-  storeEnabled,
-  testSku,
-} from "./store";
+import { catalog, exclusive, storeEnabled, testSku } from "./store";
 export async function loadCatalog(s: State) {
   if (!storeEnabled()) return s;
   const listings = await catalog();
-  if (
-    !listings.length &&
-    mysqlEnabled() &&
-    !gateway() &&
-    (await (await import("./mysql")).emptyInventory())
-  ) {
-    s.previewItems = true;
-    return s;
-  }
   const templates = initial().units;
   const units = listings.map((p) => {
     const base =

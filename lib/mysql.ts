@@ -5,6 +5,8 @@ import mysql, {
 } from "mysql2/promise";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { catalogListings } from "./listings.ts";
+import { inventoryDay } from "./inventory.ts";
 import type { AdminItem } from "./inventory.ts";
 import type { Listing, Stored } from "./store.ts";
 
@@ -87,22 +89,93 @@ export async function login(email: string, password: string) {
 export async function logout(token: string) {
   await pool().execute("DELETE FROM rcc_sessions WHERE token=?", [hash(token)]);
 }
-export async function emptyInventory() {
-  const [rows] = await pool().query<RowDataPacket[]>(
-    "SELECT 1 FROM rcc_products LIMIT 1",
-  );
-  return rows.length === 0;
+// Serialize first reads from multiple Next.js workers with the same counter
+// row used by admin creates. Existing SKUs (including hidden rows) win.
+export async function seedCatalog() {
+  const day = inventoryDay();
+  const defaults = catalogListings();
+  await transaction(async (c) => {
+    await c.execute(
+      "INSERT INTO rcc_days(stamp,sequence_no) VALUES(?,0) ON DUPLICATE KEY UPDATE sequence_no=sequence_no",
+      [day],
+    );
+    const [counter] = await c.execute<RowDataPacket[]>(
+      "SELECT sequence_no FROM rcc_days WHERE stamp=? FOR UPDATE",
+      [day],
+    );
+    const [rows] = await c.query<RowDataPacket[]>(
+      "SELECT sku FROM rcc_products WHERE sku IN (?)",
+      [defaults.map((p) => p.id)],
+    );
+    const present = new Set(rows.map((r) => r.sku.toUpperCase()));
+    const missing = defaults.filter((p) => !present.has(p.id));
+    if (!missing.length) return;
+    let n = counter[0].sequence_no;
+    if (n + missing.length > 999)
+      throw Error("Daily inventory number limit reached");
+    const values = missing.map((p) => {
+      const { name, specs, category, price, grade, cosmetic, photos } = p;
+      const notes = [
+        p.defects,
+        "Included: " + p.included,
+        "Battery: " + p.battery,
+        p.compat,
+      ].join(" · ");
+      return [
+        p.id,
+        day + String(++n).padStart(3, "0"),
+        JSON.stringify({
+          name,
+          specs,
+          category,
+          price,
+          grade,
+          cosmetic,
+          photos,
+          notes,
+          sample: true,
+          originalCents: 0,
+        }),
+        p.qty,
+        1,
+        1,
+      ];
+    });
+    await c.query(
+      "INSERT INTO rcc_products(sku,number_id,details,stock,revision,enabled) VALUES ?",
+      [values],
+    );
+    await c.execute("UPDATE rcc_days SET sequence_no=? WHERE stamp=?", [
+      n,
+      day,
+    ]);
+  });
 }
-export async function image(url: string) {
+let ready: Promise<void> | undefined;
+function ensureCatalog() {
+  return (ready ??= seedCatalog().catch((err) => {
+    ready = undefined;
+    throw err;
+  }));
+}
+export async function image(url: string, token?: string) {
   const [rows] = await pool().execute<RowDataPacket[]>(
-    "SELECT content FROM rcc_photos JOIN rcc_products USING(sku) WHERE url=? AND enabled=1",
+    "SELECT content,enabled FROM rcc_photos JOIN rcc_products USING(sku) WHERE url=?",
     [url],
   );
+  if (
+    rows[0] &&
+    !rows[0].enabled &&
+    (!token || !(await inventory(token, undefined, true)).ok)
+  )
+    return new Response(null, { status: 404 });
   return rows[0]
     ? new Response(new Uint8Array(rows[0].content), {
         headers: {
           "Content-Type": "image/webp",
-          "Cache-Control": "public, max-age=86400",
+          "Cache-Control": rows[0].enabled
+            ? "public, max-age=86400"
+            : "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },
       })
@@ -110,6 +183,7 @@ export async function image(url: string) {
 }
 function listing(r: RowDataPacket, admin = false) {
   const {
+    sample,
     name,
     specs,
     category,
@@ -121,6 +195,7 @@ function listing(r: RowDataPacket, admin = false) {
     photos,
   } = JSON.parse(r.details) as Listing;
   const result: Listing = {
+    sample,
     id: r.sku,
     itemNumber: r.number_id,
     name,
@@ -156,6 +231,7 @@ export async function inventory(
   session = false,
 ) {
   try {
+    if (!session) await ensureCatalog();
     return await transaction(async (c) => {
       const [staff] = await c.execute<RowDataPacket[]>(
         "SELECT 1 FROM rcc_sessions s JOIN rcc_admins a USING(email) WHERE s.token=? AND s.expires>? AND a.active=1",
@@ -171,6 +247,7 @@ export async function inventory(
       }
       const d = JSON.parse(String(form.get("payload"))) as Edit;
       let id = d.id;
+      let sample = false;
       const existing = new Set<string>();
       if (id) {
         const [rows] = await c.execute<RowDataPacket[]>(
@@ -185,6 +262,7 @@ export async function inventory(
           old.reserved > d.stock
         )
           throw new Conflict();
+        sample = JSON.parse(old.details).sample === true && d.sample !== false;
         const [files] = await c.execute<RowDataPacket[]>(
           "SELECT url FROM rcc_photos WHERE sku=?",
           [id],
@@ -246,6 +324,7 @@ export async function inventory(
         "UPDATE rcc_products SET details=?,stock=?,revision=revision+1,enabled=? WHERE sku=?",
         [
           JSON.stringify({
+            sample,
             name,
             specs,
             category,
@@ -303,7 +382,8 @@ async function adjust(
     const taking = op === "reserve" || op === "cash";
     if (
       taking
-        ? !r.enabled ||
+        ? item.sample ||
+          !r.enabled ||
           item.qty < line.qty ||
           item.price !== line.price ||
           item.category !== line.category
@@ -321,7 +401,8 @@ async function adjust(
     ]);
   }
 }
-export function mysqlStore(input: object) {
+export async function mysqlStore(input: object) {
+  await ensureCatalog();
   const q = input as RequestData;
   return transaction(async (c) => {
     const now = Date.now();

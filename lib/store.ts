@@ -62,6 +62,7 @@ export async function store<T>(data: object): Promise<T> {
   return res.json();
 }
 export type Listing = {
+  sample?: boolean;
   itemNumber?: string;
   originalCents?: number;
   notes?: string;

@@ -36,6 +36,7 @@ export function photoStatus(photos: Photo[]) {
         : "Stock Photos";
 }
 export type Product = {
+  sample?: boolean;
   itemNumber?: string;
   originalCents?: number;
   notes?: string;

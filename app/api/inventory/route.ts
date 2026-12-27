@@ -28,6 +28,7 @@ const item = z.object({
   category: z.string().refine((v) => categories.includes(v)),
   stock: integer.max(99999),
   enabled: z.boolean(),
+  sample: z.boolean().optional(),
   price: amount.positive(),
   originalCents: amount,
   photos: z

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+const mysqlTest =
+  process.env.RCC_BACKEND !== "pocketbase" &&
+  /^mysql:\/\/root:[a-f0-9]+@127\.0\.0\.1:\d+\/inventory_qa$/.test(
+    process.env.DATABASE_URL || "",
+  );
 const baseURL = process.env.RCC_ORIGIN;
 const password = process.env.QA_PASSWORD;
 assert.ok(
@@ -72,7 +77,7 @@ try {
     .getByLabel("Image label 2", { exact: true })
     .scrollIntoViewIfNeeded();
   await shot("photos-mobile");
-  const save = async (label) => {
+  const save = async (label, expectedName = name) => {
     const response = page.waitForResponse(
       (res) => res.url().includes("inventory?action=save"),
       { timeout: 18000 },
@@ -82,10 +87,7 @@ try {
     if (!r.ok()) throw Error("Save " + r.status() + " " + (await r.text()));
     await page.waitForURL(/saved=/);
     let data;
-    if (
-      process.env.RCC_BACKEND !== "pocketbase" &&
-      process.env.DATABASE_URL?.startsWith("mysql://root:")
-    ) {
+    if (mysqlTest) {
       const mysql = (await import("mysql2/promise")).default;
       const db = await mysql.createConnection(process.env.DATABASE_URL);
       try {
@@ -99,7 +101,7 @@ try {
             revision: row.revision,
             enabled: !!row.enabled,
           }))
-          .find((p) => p.name === name);
+          .find((p) => p.name === expectedName);
       } finally {
         await db.end();
       }
@@ -125,7 +127,7 @@ try {
     return data;
   };
   const first = await save("Save Item");
-  assert.match(first.itemNumber, /^\d{6}001$/);
+  assert.match(first.itemNumber, mysqlTest ? /^\d{6}021$/ : /^\d{6}001$/);
   assert.equal(first.photos.length, 10);
   assert.equal(first.photos[0].alt, "Dell · Front");
   for (const p of first.photos)
@@ -182,6 +184,63 @@ try {
   await expect(page.getByText("Used · Grade B")).toBeVisible();
   await expect(page.locator(".item-price s")).toHaveCount(0);
   await expect(page.locator(".item-price")).toHaveText("$249.00");
+  if (mysqlTest) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/items");
+    await expect(
+      page.getByRole("button", { name: "Edit Item", exact: true }),
+    ).toHaveCount(21);
+    await page.getByLabel("Find inventory").fill("RCC-LAP-0001");
+    await button("Edit Item").click();
+    const number = await page.getByLabel("Item number").inputValue();
+    await page.getByLabel("Title", { exact: true }).fill("Updated Latitude QA");
+    await page.getByLabel("Short specs").fill("32 GB RAM · 512 GB SSD");
+    await page.getByLabel("Detailed notes").fill("Checked sample description");
+    await page.getByLabel("Sale price").fill("185");
+    await page.getByLabel("Original price").fill("235");
+    await page.locator('input[name="stock"]').fill("4");
+    await button("Move image 2 up").click();
+    await button("Delete image 3").click();
+    await page
+      .getByLabel("Replace image 1", { exact: true })
+      .setInputFiles(photos[3]);
+    const edited = await save("Update Item", "Updated Latitude QA");
+    assert.equal(edited.itemNumber, number);
+    assert.equal(edited.stock, 4);
+    assert.equal(edited.photos.length, 9);
+    assert.equal(edited.photos[1].url, "/images/products/latitude/1.webp");
+    assert.ok(edited.photos[0].url.startsWith("/api/item-photo/"));
+    assert.equal(edited.sample, true);
+    const { pool, seedCatalog } = await import("../lib/mysql.ts");
+    try {
+      const snapshot = async () =>
+        (await pool().query("SELECT * FROM rcc_products ORDER BY sku"))[0];
+      const before = await snapshot();
+      assert.equal(before.length, 21);
+      await Promise.all([seedCatalog(), seedCatalog()]);
+      assert.deepEqual(await snapshot(), before);
+    } finally {
+      await pool().end();
+    }
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Edit Item", exact: true }),
+    ).toHaveCount(21);
+    await page.goto("/");
+    await expect(page.locator(".gridCards article")).toHaveCount(21);
+    await expect(
+      page.locator("article").filter({ hasText: "Updated Latitude QA" }),
+    ).toContainText("$185.00");
+    await page.goto("/product/RCC-LAP-0001");
+    await page.reload();
+    await expect(page.locator(".item-price s")).toHaveText("$235.00");
+    await expect(page.getByText("Checked sample description")).toBeVisible();
+    await expect(page.locator(".thumbs button")).toHaveCount(9);
+    assert.equal((await api.get(edited.photos[0].url)).status(), 200);
+    console.log(
+      "21 listings retained after sample edit, concurrent reseed and refresh",
+    );
+  }
   const postItem = async (item) =>
     api.post(endpoint + "save", {
       headers,

@@ -81,3 +81,4 @@ Added /admin/items, a responsive product editor, active inventory_admins authent
 
 Build, lint, typecheck and 25 unit tests passed. A fresh disposable PocketBase run verified first item 261226001, six concurrent additions, inactive and signed-out denial, stale update rejection, all ten photos, replacing and reordering, HTTPS image links, discount removal, wishlist and cart. Chrome used desktop and emulated mobile viewports. No production data or hosting changes.
 Added opt-in Hostinger MySQL inventory, WebP storage, authenticated editor sessions and transactional order persistence. See INVENTORY.md for private provisioning and deployment checks.
+Seed missing original SKUs into MySQL alongside existing inventory. Verified 21 visible products, editable sample photos, stock, descriptions and pricing, concurrent repeat seeding, and refresh persistence in an isolated database. Lint, typecheck, 25 unit tests, production build and Playwright passed.

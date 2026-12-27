@@ -22,11 +22,9 @@ async function request(action: string, body?: FormData | string) {
         ? { "Content-Type": "application/json" }
         : undefined,
   });
-  const data = await res
-    .json()
-    .catch(() => ({
-      error: "Request failed. Check upload size and try again.",
-    }));
+  const data = await res.json().catch(() => ({
+    error: "Request failed. Check upload size and try again.",
+  }));
   if (!res.ok || data.error) throw Error(data.error);
   return data;
 }
@@ -137,6 +135,7 @@ export function Inventory({
               #{p.itemNumber || p.id} · {money(p.price)}
             </div>
             <small>
+              {p.sample && "Sample · "}
               {p.enabled ? p.qty + " available" : "Hidden"}
               {p.reserved > 0 ? " · " + p.reserved + " reserved" : ""}
             </small>
@@ -307,6 +306,7 @@ function Editor({
       originalCents: original,
       stock: Number(fields.get("stock")),
       enabled: fields.has("enabled"),
+      sample: fields.has("sample"),
       photos: photos.map((p, i) => {
         if (p.file) body.set("photo" + i, p.file);
         return {
@@ -588,6 +588,12 @@ function Editor({
               </button>
             </div>
           </div>
+          {item?.sample && (
+            <label className={styles.publish}>
+              <input type="checkbox" name="sample" defaultChecked />
+              Sample listing · Uncheck only after verifying stock and details.
+            </label>
+          )}
           <label className={styles.publish}>
             <input
               type="checkbox"
