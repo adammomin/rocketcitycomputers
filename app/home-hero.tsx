@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  Info,
+  Check,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -19,6 +21,27 @@ const slides = [
     accent: "Smarter prices.",
     body: "Compare business laptops by price, memory and storage to find the right fit for your day.",
     cta: "Shop Refurbished Laptops",
+    guide: "Find a refurbished laptop that fits your budget",
+    intro:
+      "Start with the lowest price, then compare the features that matter for your workday.",
+    notes: [
+      [
+        "Set a spending limit",
+        "Use the maximum price filter to narrow the list without losing sight of key specs.",
+      ],
+      [
+        "Compare memory and storage",
+        "For multitasking, compare RAM. For large files and photos, look at SSD capacity.",
+      ],
+      [
+        "Check what comes with it",
+        "Look under Included for a power adapter so you can budget for any extras.",
+      ],
+    ],
+    trust:
+      "Each listing shows the model and price together. Confirm current availability before reserving.",
+    action: "Shop refurbished laptops by price",
+    href: "/category/laptops?grade=Refurbished&sort=low",
   },
   {
     label: "Quality inspection",
@@ -26,12 +49,27 @@ const slides = [
     accent: "the specs.",
     body: "Ask about the battery, display and ports before you choose a refurbished laptop.",
     cta: "Our Quality Inspection Process",
-    guide: "Checking an individual laptop",
+    guide: "What a laptop inspection tells you",
+    intro:
+      "Our inspection checklist covers six everyday functions. Use it to ask for results on the exact laptop you’re considering.",
     notes: [
-      "Start with the listing’s battery, defect and compatibility notes. An unknown value means the detail is unconfirmed.",
-      "Ask which keyboard, screen, port and charging checks are documented for that unit. Request the results before reserving.",
-      "The workshop image is illustrative. It does not document our facilities or any specific inspection.",
+      [
+        "Screen and keyboard",
+        "Ask about display blemishes and keys that stick or miss a press.",
+      ],
+      [
+        "Ports and Wi-Fi",
+        "Confirm the connections you need for a monitor, dock or wireless network.",
+      ],
+      [
+        "Battery and charging",
+        "Ask whether the laptop charges and how long it ran unplugged. These are separate checks.",
+      ],
     ],
+    trust:
+      "“Unknown” means unconfirmed. Use the item ID to request any recorded results before you reserve.",
+    action: "Review refurbished laptop listings",
+    href: "/category/laptops?grade=Refurbished",
   },
   {
     label: "Shopping guide",
@@ -39,12 +77,27 @@ const slides = [
     accent: "you’re buying.",
     body: "Check included accessories, condition notes and estimated costs before you decide.",
     cta: "Buy With Confidence",
-    guide: "Before you reserve",
+    guide: "Know the cost before you reserve",
+    intro:
+      "Compare the full cost of a business computer, whether you’re choosing local pickup or U.S. shipping.",
     notes: [
-      "Compare the processor, memory and storage with the requirements of your everyday apps.",
-      "Read the included accessories and compatibility details. Confirm any operating system or license marked unverified.",
-      "Check the estimate at checkout and confirm availability, final price and any applicable return or warranty terms before committing.",
+      [
+        "Check for extras",
+        "Read the Included and Compatibility notes before adding a charger or dock.",
+      ],
+      [
+        "Estimate delivery costs",
+        "Add a computer to your cart and enter your state and ZIP code at checkout for shipping and tax estimates.",
+      ],
+      [
+        "Compare local pickup",
+        "In the Madison or Huntsville area? Select Local Pickup to compare totals, then arrange an appointment.",
+      ],
     ],
+    trust:
+      "An estimate creates no order or charge. Confirm the final price and any return or warranty terms before buying.",
+    action: "Browse available laptops",
+    href: "/category/laptops?stock=on",
   },
   {
     label: "Condition guide",
@@ -52,12 +105,27 @@ const slides = [
     accent: "See the wear.",
     body: "From light marks to visible scuffs, see how cosmetic grades describe everyday wear.",
     cta: "Explore Laptop Condition Grades",
-    guide: "Reading cosmetic grades",
+    guide: "Grade A or Grade B? See what changes",
+    intro:
+      "Cosmetic grades describe visible wear. Decide how much the finish matters before you compare prices.",
     notes: [
-      "Grade A listings in the preview catalog describe minor cosmetic wear.",
-      "Grade B listings describe more visible scuffs or surface wear.",
-      "A cosmetic grade describes appearance. Check the separate battery and defect notes, and ask for actual photos if the listing uses stock images.",
+      [
+        "Grade A · Minor wear",
+        "Start here if you want a cleaner finish for meetings or client visits.",
+      ],
+      [
+        "Grade B · Visible wear",
+        "Expect more noticeable scuffs or surface marks. Compare the price if those marks won’t bother you.",
+      ],
+      [
+        "Check the individual laptop",
+        "Look under Defects for wear notes. If you see stock images, ask for photos of the actual unit.",
+      ],
     ],
+    trust:
+      "A cosmetic grade doesn’t measure battery life or performance. Check the battery notes and specs separately.",
+    action: "Compare laptop condition grades",
+    href: "/category/laptops",
   },
 ];
 
@@ -69,7 +137,7 @@ export default function HomeHero() {
   const [hidden, setHidden] = useState(true);
   const [touching, setTouching] = useState(false);
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogs = useRef<Array<HTMLDialogElement | null>>([]);
   const start = useRef<{ x: number; y: number } | null>(null);
   const slide = slides[index];
   const stopped = paused || hover || focus || hidden || touching || open;
@@ -178,24 +246,21 @@ export default function HomeHero() {
             <span>{slide.accent}</span>
           </h1>
           <p>{slide.body}</p>
-          {slide.notes ? (
-            <button
-              className={styles.cta}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setOpen(true);
-                dialog.current?.showModal();
-              }}
-            >
-              {slide.cta}
-              <ArrowRight size={18} />
-            </button>
-          ) : (
-            <Link className={styles.cta} href="/category/laptops">
-              {slide.cta}
-              <ArrowRight size={18} />
-            </Link>
-          )}
+          <button
+            type="button"
+            className={styles.cta}
+            aria-haspopup="dialog"
+            aria-controls={`hero-guide-${index}`}
+            onClick={() => {
+              setOpen(true);
+              const modal = dialogs.current[index];
+              modal?.showModal();
+              modal?.querySelector("h2")?.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            {slide.cta}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
         </div>
       </div>
       <div className={styles.controls}>
@@ -225,26 +290,64 @@ export default function HomeHero() {
           <ChevronRight size={21} />
         </button>
       </div>
-      <dialog
-        className={styles.guide}
-        ref={dialog}
-        aria-labelledby="guide-title"
-        onClose={() => setOpen(false)}
-      >
-        <button
-          aria-label="Close guide"
-          onClick={() => dialog.current?.close()}
-        >
-          <X size={22} />
-        </button>
-        <h2 id="guide-title">{slide.guide}</h2>
-        {slide.notes?.map((note) => (
-          <p key={note}>{note}</p>
-        ))}
-        <Link href="/#pickup-info" onClick={() => dialog.current?.close()}>
-          Contact us about a laptop →
-        </Link>
-      </dialog>
+      {slides.map((item, i) => {
+        const id = `hero-guide-${i}`;
+        return (
+          <dialog
+            key={id}
+            id={id}
+            className={styles.guide}
+            ref={(node) => {
+              dialogs.current[i] = node;
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={id + "-title"}
+            aria-describedby={id + "-intro"}
+            onClose={() => setOpen(false)}
+          >
+            <div className={styles.guideTop}>
+              <span>{item.label}</span>
+              <button
+                type="button"
+                aria-label="Close guide"
+                onClick={() => dialogs.current[i]?.close()}
+              >
+                <X size={21} aria-hidden="true" />
+              </button>
+            </div>
+            <div className={styles.guideBody}>
+              <h2 id={id + "-title"}>{item.guide}</h2>
+              <p id={id + "-intro"}>{item.intro}</p>
+              <ul>
+                {item.notes.map(([heading, detail]) => (
+                  <li key={heading}>
+                    <Check size={18} aria-hidden="true" />
+                    <div>
+                      <h3>{heading}</h3>
+                      <p>{detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.assurance}>
+                <Info size={18} aria-hidden="true" />
+                {item.trust}
+              </p>
+            </div>
+            <div className={styles.guideAction}>
+              <Link
+                className={styles.cta}
+                href={item.href}
+                onClick={() => dialogs.current[i]?.close()}
+              >
+                {item.action}
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+          </dialog>
+        );
+      })}
     </section>
   );
 }

@@ -70,3 +70,7 @@ Moved public pickup details into the last home card and linked inquiry and recei
 ## Homepage carousel review
 
 Replaced the home hero only, using four adapted illustrative concepts, three WebP sizes per scene and hero-local buying guides. No production publication. Playwright passed at 1440, 820 and 390 pixels plus six-second rotation and pause checks. Approval screenshots are outside the repository in hero-approval.
+
+## Hero buying guides
+
+All four carousel buttons now open keyboard-accessible buying guides with direct catalog actions. The inspection copy describes checklist fields without asserting unit results. Verified the production build, lint, typecheck, 24 unit tests and five Playwright tests with desktop, tablet and mobile coverage. Existing site-wide indexing restrictions remain unchanged.
