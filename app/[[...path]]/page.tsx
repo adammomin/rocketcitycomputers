@@ -1,3 +1,4 @@
+import { adminCookie, isStaff } from "../../lib/inventory";
 import HomeHero from "../home-hero";
 import StoreReceipt from "../store-receipt";
 import { initial } from "../../lib/db";
@@ -28,7 +29,7 @@ import { identity, parseSearch, matchesSearch } from "../../lib/search";
 import { sandboxEnabled } from "../../lib/providers";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   UserRound,
   MapPin,
@@ -86,6 +87,9 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 export default async function Page({ params, searchParams }: Props) {
+  const path = (await params).path;
+  if (path?.[0] === "admin" && (!demo() || !process.env.RCC_TEST_DB))
+    redirect("/admin/items");
   const simulation =
     demo() && environment() === "sandbox" && !!process.env.RCC_TEST_DB;
   const preview =
@@ -115,6 +119,17 @@ export default async function Page({ params, searchParams }: Props) {
       !demo() || exclusive() ? initial() : transaction((s) => s),
     ),
     user = session(s, c.get("session")?.value || "");
+  const staff = exclusive() && (await isStaff(c.get(adminCookie)?.value));
+  const editItem = (p: Product) =>
+    staff ? (
+      <Link
+        className="item-edit"
+        prefetch={false}
+        href={"/admin/items?edit=" + encodeURIComponent(p.id)}
+      >
+        Edit Item
+      </Link>
+    ) : null;
   const cart = bag(c.get("cart")?.value),
     wish = bag(c.get("wish")?.value);
   const signedIn = !!user?.owner.includes("@");
@@ -133,6 +148,17 @@ export default async function Page({ params, searchParams }: Props) {
     p.id === testSku
       ? p.price
       : Math.round((p.price * (100 - s.discount)) / 100);
+  function pricing(p: Product) {
+    const current = price(p);
+    return (
+      <div className="item-price">
+        <strong>{money(current)}</strong>
+        {!!p.originalCents && p.originalCents > current && (
+          <s>{money(p.originalCents)}</s>
+        )}
+      </div>
+    );
+  }
   const cat = (name: string) => "/category/" + slug(name);
   const icons = [Laptop, Cpu, Monitor, Cable, Plug, Mouse];
   const groups = categories.filter((k) =>
@@ -152,24 +178,26 @@ export default async function Page({ params, searchParams }: Props) {
                   <Artwork p={p} />
                 </div>
                 <div className="row">
-                  <small>
+                  <small className="item-grade">
                     {p.grade}
                     {p.cosmetic && " · Grade " + p.cosmetic}
                   </small>
                   <span className="stock">
                     {p.qty
-                      ? previewCatalog()
-                        ? "Preview"
+                      ? (previewCatalog() || s.previewItems)
+                        ? "Sample"
                         : "In stock"
                       : "Unavailable"}
                   </span>
                 </div>
+                <small className="item-reference">
+                  Item #{p.itemNumber || p.id}
+                </small>
                 <h3>{p.name}</h3>
-                <p>{p.specs.split(" · ").slice(0, 3).join(" · ")}</p>
+                <p>{p.specs}</p>
               </Link>
-              <div className="row">
-                <strong>{money(price(p))}</strong>
-              </div>
+              {pricing(p)}
+              {editItem(p)}
               <Buy p={p} compact />
             </article>
           );
@@ -238,7 +266,7 @@ export default async function Page({ params, searchParams }: Props) {
           </div>
           <div className="row">
             <h2>
-              {previewCatalog() ? "Preview catalog" : "Available inventory"} (
+              {(previewCatalog() || s.previewItems) ? "Preview catalog" : "Available inventory"} (
               {available.length})
             </h2>
             <Link href="/shop">Shop all →</Link>
@@ -404,20 +432,22 @@ export default async function Page({ params, searchParams }: Props) {
             )}
           </section>
           <section>
-            <small>
+            <small className="item-grade">
               {p.grade}
               {p.cosmetic && " · Grade " + p.cosmetic}
             </small>
             <h1>{p.name}</h1>
             <p>{p.specs}</p>
-            <h2>{money(price(p))}</h2>
+            {p.notes && <p className="item-notes">{p.notes}</p>}
+            {pricing(p)}
+            {editItem(p)}
             <p>
               {p.qty
-                ? previewCatalog()
+                ? (previewCatalog() || s.previewItems)
                   ? "Confirm availability by phone"
                   : p.qty + " available"
                 : "Unavailable"}{" "}
-              · {p.id}
+              · Item #{p.itemNumber || p.id}
             </p>
             <Buy p={p} />
             <h3>Item details</h3>
@@ -571,7 +601,9 @@ export default async function Page({ params, searchParams }: Props) {
               </Form>
             ))}
           <Link href="/reset">Password reset</Link>
-          <Form a="demoAdmin" label="Enter local demo admin" />
+          {process.env.RCC_TEST_DB && (
+            <Form a="demoAdmin" label="Enter local demo admin" />
+          )}
         </>
       );
     if (route === "reset")
@@ -655,7 +687,7 @@ export default async function Page({ params, searchParams }: Props) {
       }))}
     >
       <div className="banner">
-        {previewCatalog()
+        {(previewCatalog() || s.previewItems)
           ? "Preview catalog · Call to confirm availability and pricing"
           : preview
             ? "Online payments paused · Pickup inquiries welcome"
@@ -692,7 +724,15 @@ export default async function Page({ params, searchParams }: Props) {
           ))}
         </nav>
       </header>
-      <main>{content()}</main>
+      <main>
+        {staff && (
+          <div className="inventory-links">
+            <Link href="/admin/items">Manage inventory</Link>
+            <Link href="/admin/items?edit=new">+ Add Item</Link>
+          </div>
+        )}
+        {content()}
+      </main>
       <footer>
         <nav>
           {[

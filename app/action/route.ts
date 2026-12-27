@@ -95,6 +95,7 @@ export async function POST(req: NextRequest) {
         return "/";
       }
       if (a === "demoAdmin") {
+        check(!!process.env.RCC_TEST_DB, "Restricted");
         login("operator", true);
         return "/admin";
       }

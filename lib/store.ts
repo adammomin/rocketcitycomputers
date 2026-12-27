@@ -1,3 +1,4 @@
+import type { Photo } from "./catalog.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { states, validZip } from "./rates.ts";
@@ -13,7 +14,13 @@ export const gateway = () =>
     process.env.PAYPAL_CLIENT_SECRET?.trim() &&
     ["sandbox", "live"].includes(environment() || "")
   );
+export const mysqlEnabled = () =>
+  !process.env.RCC_TEST_DB &&
+  (process.env.RCC_BACKEND === "mysql" ||
+    (!process.env.RCC_BACKEND &&
+      !!process.env.DATABASE_URL?.startsWith("mysql://")));
 export const storeEnabled = () =>
+  mysqlEnabled() ||
   !!(
     process.env.RCC_STORE_KEY?.trim() &&
     process.env.RCC_STORE_URL?.trim() &&
@@ -23,7 +30,8 @@ export const previewCatalog = () =>
   process.env.NODE_ENV === "production" && !storeEnabled() && !gateway();
 export const exclusive = () =>
   storeEnabled() &&
-  (process.env.NODE_ENV === "production" ||
+  (!process.env.RCC_TEST_DB ||
+    process.env.NODE_ENV === "production" ||
     environment() === "live" ||
     gateway() ||
     process.env.RCC_PAYMENTS === "1");
@@ -31,6 +39,8 @@ export const ownerOf = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export async function store<T>(data: object): Promise<T> {
   if (!storeEnabled()) throw Error("Store unavailable");
+  if (mysqlEnabled())
+    return (await import("./mysql.ts")).mysqlStore(data) as Promise<T>;
   const url = new URL("/api/rcc/store", process.env.RCC_STORE_URL);
   if (
     url.protocol !== "https:" &&
@@ -52,6 +62,12 @@ export async function store<T>(data: object): Promise<T> {
   return res.json();
 }
 export type Listing = {
+  itemNumber?: string;
+  originalCents?: number;
+  notes?: string;
+  grade?: string;
+  cosmetic?: string;
+  photos?: Photo[];
   id: string;
   name: string;
   specs: string;

@@ -24,7 +24,8 @@ routerAdd("POST","/api/rcc/store",e=>{
  stock(snapshot(old).lines,"release");old.set("paymentStatus","expired");app.save(old);
  }
  if(input.action==="catalog"){
- result=app.findRecordsByFilter("products","enabled=true","sku",0,0).map(p=>({id:p.getString("sku"),name:p.getString("title"),category:p.getString("category"),specs:p.getString("description"),price:Math.round(p.getFloat("price")*100),qty:p.getInt("stock")-p.getInt("reserved")}));
+ const project=require(__hooks+"/listing.js");
+ result=app.findRecordsByFilter("products","enabled=true","sku",0,0).map(p=>project(p));
  return;
  }
  const creating=input.action==="create";

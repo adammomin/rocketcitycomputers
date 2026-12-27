@@ -1,0 +1,247 @@
+.page {
+  width: min(940px, 94%);
+  margin: 0 auto;
+  color: #102044;
+}
+.page > a,
+.page a:hover {
+  color: #1d4ed8;
+}
+.page h1,
+.page h2,
+.page h3 {
+  margin: 10px 0;
+}
+.page button,
+.upload {
+  background: white;
+  border: 1px solid #cfdaea;
+  min-height: 46px;
+  min-width: 44px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #173261;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.page button.primary {
+  background: #1d4ed8;
+  color: white;
+  border-color: #1d4ed8;
+}
+.page button:disabled {
+  opacity: 0.55;
+}
+.page input:not([type="checkbox"]),
+.page select,
+.page textarea {
+  background: white;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  border: 1px solid #a6b6ce;
+  border-radius: 9px;
+  min-height: 47px;
+  margin: 0;
+}
+.page input[readonly] {
+  color: #475569;
+  background: #eff4fa;
+}
+.page label:not(.upload, .publish) {
+  display: grid;
+  gap: 6px;
+}
+.page [role="alert"] {
+  color: #991b1b;
+  margin: 0 0 8px;
+}
+.page [role="status"] {
+  padding: 12px;
+  background: #d1fae5;
+  color: #065f46;
+  border-radius: 10px;
+}
+.login {
+  display: grid;
+  margin: 7vh auto;
+  max-width: 410px;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+}
+.line,
+.tools,
+.row,
+.publish,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.line {
+  justify-content: space-between;
+}
+.tools {
+  margin: 10px 0;
+}
+.tools button {
+  white-space: nowrap;
+}
+.tools input {
+  flex: 1;
+}
+.row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  border-bottom: 1px solid #dbe3ef;
+  padding: 14px 0;
+}
+.row img,
+.photo img {
+  height: 62px;
+  width: 68px;
+  object-fit: contain;
+  background: #f1f5f9;
+  border-radius: 8px;
+}
+.row small {
+  color: #52617a;
+}
+.editor {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  width: min(580px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  background: white;
+  color: #102044;
+  border: 0;
+  overscroll-behavior: contain;
+}
+.editor::backdrop {
+  background: #0c204088;
+}
+:global(body):has(.editor[open]) {
+  overflow: hidden;
+}
+.editor form {
+  display: flex;
+  align-items: stretch;
+  flex-flow: column nowrap;
+  gap: 0;
+  margin: 0;
+  height: 100%;
+}
+.editor form > .line,
+.save {
+  padding: 12px clamp(14px, 4vw, 24px);
+  border-bottom: 1px solid #dbe3ef;
+}
+.editor fieldset {
+  overflow-y: auto;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  padding: 20px clamp(14px, 4vw, 24px);
+  flex: 1;
+  overscroll-behavior: contain;
+}
+.editor h2 {
+  font-size: 24px;
+}
+.editor h3 {
+  margin: 6px 0 -10px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pair label {
+  min-width: 0;
+}
+.summary {
+  background: #eff6ff;
+  border-radius: 8px;
+  color: #1e40af;
+  padding: 10px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.photo {
+  padding: 12px;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  min-width: 0;
+}
+.photo .tools {
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.photo button {
+  padding: 7px;
+}
+.photo .tools select {
+  flex: 1;
+}
+.upload {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+.upload:focus-within {
+  outline: 3px solid #2563eb;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.publish {
+  font-size: 16px;
+  min-height: 46px;
+}
+.publish input {
+  width: 22px;
+  height: 22px;
+}
+.save {
+  border-top: 1px solid #dbe3ef;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.save button {
+  width: 100%;
+}
+@media (max-width: 420px) {
+  .row {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    font-size: 14px;
+  }
+  .row img,
+  .photo img {
+    width: 48px;
+    height: 48px;
+  }
+  .page button,
+  .upload {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .editor fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .photo .line {
+    flex-wrap: wrap;
+  }
+}

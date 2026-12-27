@@ -11,3 +11,4 @@ playwright-report/
 *.log
 
 /public/uploads/products/
+admincredential.txt

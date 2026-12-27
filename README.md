@@ -2,6 +2,10 @@
 
 Local store prototype with appointment-only pickup. The Next.js App Router project lives at this Git root. The original empty HTML and CSS files are unused. No production data, live sales or hosting changes.
 
+## Product management
+
+[Set up inventory admin access and manage listings](INVENTORY.md) at /admin/items. The editor requires a connected PocketBase instance.
+
 ## Hostinger public preview
 
 Deploy the GitHub main branch as a Next.js web app from the repository root. Select Node 24 and npm, use npm run build and npm start, and leave framework output detection on. Do not publish .next alone as a static website.
@@ -92,3 +96,5 @@ With payments disabled, checkout only estimates costs and offers phone inquiries
 To test PayPal, use the paired sandbox REST app client ID and secret, restart Next and rebuild for each client ID change. Hosted card fields require merchant eligibility. Pay Later depends on buyer eligibility. Use PayPal sandbox accounts and test cards only. Check the private order, capture ID, receipt, and inventory after approval. For deployment use a separate production PocketBase instance with the same migrations and hooks, a new key, RCC_ORIGIN set to the exact HTTPS site origin, live app credentials and PAYPAL_ENVIRONMENT=live. Restrict the verification site to authorized testers. The test SKU costs $1.09 for pickup. Live approval captures real funds.
 
 A pending online order holds units for 30 minutes. Cancellation or expiry releases them on subsequent store activity. Pending cash orders allocate stock immediately. Reconcile any orders stuck in capturing against PayPal before releasing stock or attempting another payment. A retry with the original IDs uses the same PayPal request ID. Browser receipt access requires the original buyer cookie, valid for 24 hours. There is no automated webhook reconciliation or receipt email delivery.
+
+For Hostinger MySQL setup, see [Inventory deployment](INVENTORY.md).

@@ -8,6 +8,6 @@ export default {
       ],
     };
   },
-  serverExternalPackages: ["sharp"],
+  serverExternalPackages: ["sharp", "mysql2"],
   experimental: { cpus: 2 },
 };

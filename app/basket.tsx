@@ -248,7 +248,8 @@ export function Buy({ p, compact = false }: { p: Product; compact?: boolean }) {
         />
       )}
       <button
-        className="btn outlineBtn"
+        className="btn outlineBtn item-heart"
+        title={selected ? "Remove from Favorites" : "Add to Favorites"}
         disabled={busy}
         aria-pressed={selected}
         aria-label={label}
@@ -257,6 +258,11 @@ export function Buy({ p, compact = false }: { p: Product; compact?: boolean }) {
         <Heart size={18} fill={selected ? "currentColor" : "none"} />
         {!compact && label}
       </button>
+      {compact && (
+        <Link className="btn outlineBtn preview-link" href={"/product/" + p.id}>
+          Preview
+        </Link>
+      )}
       <button
         className="btn primary"
         disabled={busy || !quantity}

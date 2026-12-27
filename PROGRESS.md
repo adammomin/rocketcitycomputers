@@ -74,3 +74,10 @@ Replaced the home hero only, using four adapted illustrative concepts, three Web
 ## Hero buying guides
 
 All four carousel buttons now open keyboard-accessible buying guides with direct catalog actions. The inspection copy describes checklist fields without asserting unit results. Verified the production build, lint, typecheck, 24 unit tests and five Playwright tests with desktop, tablet and mobile coverage. Existing site-wide indexing restrictions remain unchanged.
+
+## Authenticated inventory editor
+
+Added /admin/items, a responsive product editor, active inventory_admins authentication, protected server writes, Central-time item counters, revision checks and ordered PocketBase photo storage. Public cards and product pages display item numbers, compare-at prices and admin-only edit controls. Production setup is documented in INVENTORY.md.
+
+Build, lint, typecheck and 25 unit tests passed. A fresh disposable PocketBase run verified first item 261226001, six concurrent additions, inactive and signed-out denial, stale update rejection, all ten photos, replacing and reordering, HTTPS image links, discount removal, wishlist and cart. Chrome used desktop and emulated mobile viewports. No production data or hosting changes.
+Added opt-in Hostinger MySQL inventory, WebP storage, authenticated editor sessions and transactional order persistence. See INVENTORY.md for private provisioning and deployment checks.

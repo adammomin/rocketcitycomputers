@@ -1,0 +1,30 @@
+## Inventory editor
+
+### Hostinger MySQL deployment
+
+Use the MySQL path below for this store. PocketBase remains an alternative for existing installations. While payments are disabled, samples remain until the first item is saved, even if that first item is hidden. Add real inventory through the editor before advertising stock. Do not import test products, customer data, or PocketBase superusers.
+
+1. Back up any existing data. In the ignored admincredential.txt file use two lines, Admin Email/Username: followed by a space and your email, and Password: followed by a space and a unique password of at least 14 characters. Run node scripts/prepare-admin.mjs locally. Import .local/setup-inventory.sql in phpMyAdmin in the dedicated database. This creates six InnoDB tables and adds a single active editor with a salted scrypt digest. Existing accounts cannot be overwritten by this script. Keep both files private. To revoke access, set active to 0 in rcc_admins and delete that account's rcc_sessions rows.
+2. In hPanel connect the app with DATABASE_URL using the mysql:// scheme and URL-encoded credentials, or provide MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD individually. Use the full prefixed names. The URL takes priority. Use the internal address under Connect from your app. Enable MYSQL_SSL=true for verified TLS on a remote database. Do not expose credentials to the client or enable external database access.
+3. A mysql:// DATABASE_URL selects MySQL automatically. For separate variables set RCC_BACKEND=mysql. Keep RCC_ORIGIN=https://rocketcitycomputers.com and NEXT_PUBLIC_PAYMENTS_ENABLED=false. Redeploy. Verify login at /admin/items, save a listing, check photos and prices after refresh, and sign out. The MySQL path does not use RCC_STORE_KEY or RCC_STORE_URL. To return to standalone preview remove DATABASE_URL and RCC_BACKEND and leave PocketBase keys unset, then redeploy. Preserve database backups including rcc_photos. Images are stored as WebP BLOBs, so monitor database quota and packet size.
+4. For local regression tests on Windows set MARIADB_BIN to a portable MariaDB bin directory and run node scripts/test-inventory.mjs after building. It creates a disposable loopback database and does not use the production connection.
+
+### Alternative PocketBase setup
+
+1. Back up the PocketBase database and file storage. Deploy the repository's pb_migrations and pb_hooks together to persistent PocketBase 0.40.6 storage. Include listing.js and restart PocketBase with the migration and hook directories configured. Check that products has itemNumber and images and that item_days and inventory_admins exist. Do not enable public collection write rules.
+2. Set RCC_STORE_KEY to the same private random key on the PocketBase and Next.js servers. Only Next.js needs RCC_STORE_URL (the HTTPS base URL of PocketBase) and RCC_ORIGIN (exact storefront origin, no trailing slash). Keep NEXT_PUBLIC_PAYMENTS_ENABLED=false. Never put the store key in a NEXT_PUBLIC variable. Hostinger must be able to reach PocketBase. A localhost address only works when both services share that host.
+3. In the private PocketBase dashboard, create a record in inventory_admins for each editor. Enter email and password and turn on active. No public signup is provided. Use a separate account from a PocketBase superuser or shopper. Turning off active removes editor access on the next request. Configure rate limits for the PocketBase auth endpoints and use HTTPS.
+4. Open /admin/items and sign in. /admin redirects there outside isolated demo tests. Sessions expire after one hour. Sign out on shared devices.
+5. Review inventory before connecting the public domain. Switching from standalone preview to PocketBase displays enabled database products only. The 20 illustrative catalog entries are not real stock and are not copied automatically. Hide RCC-TEST-001 before launch. Existing PocketBase rows keep their SKU and receive a display number the first time they are saved through this editor.
+
+### Add or change a listing
+
+Choose Add Item or Edit Item. Enter the sale price in dollars and an optional original price. Only a higher original price is crossed out. Set total stock including reservations. Use visibility to hide an item without deleting its record. Notes, image labels, photos and URLs are public merchandising content. Never include serial numbers, costs, private addresses or credentials.
+
+Select the main photo, take a picture, or choose multiple files. The first photo appears on the card. Move any image to the first position with the up arrow. To replace by URL, select the numbered slot and apply a direct public HTTPS URL. Linked photos remain on the original host. Select Stock for representative images. The editor accepts up to ten photos. If the phone cannot decode a format, export JPEG or WebP. Uploads are resized, re-encoded and stored in PocketBase. Allow sufficient upload size on both servers and any reverse proxy (up to 42 MB per request). Product images are public files even if the listing is later hidden.
+
+Save Item allocates a number using the Madison, Alabama calendar date (America/Chicago). The first item on December 26, 2026 is 261226001. Each date has 999 numbers. The next request after 999 is rejected instead of wrapping. A database transaction updates the counter, item and photos. The unique item number index protects against collisions. The internal SKU remains stable for carts and checkout. Reload after a stale edit or stock conflict. If connectivity is lost during saving, check inventory before resubmitting.
+
+### Reproduce the local integration test
+
+With Node 24, Chrome, the existing dependencies and .local/pb0406/pocketbase.exe available, run npm run build followed by node scripts/test-inventory.mjs. Set POCKETBASE_BIN for a different executable location. The runner creates disposable accounts, a random key and a fresh PocketBase data directory under ignored .local, starts both servers on loopback and stops them after the test. Screenshots go to test-results/inventory. No real merchant or shopper credentials are needed.

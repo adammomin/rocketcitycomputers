@@ -36,6 +36,9 @@ export function photoStatus(photos: Photo[]) {
         : "Stock Photos";
 }
 export type Product = {
+  itemNumber?: string;
+  originalCents?: number;
+  notes?: string;
   id: string;
   name: string;
   category: string;

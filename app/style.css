@@ -1048,3 +1048,90 @@ section:has(iframe) > .card-unavailable {
 .empty-search {
   padding: 24px 0;
 }
+
+.gridCards article {
+  position: relative;
+  min-width: 0;
+}
+.gridCards .buy.compact .item-heart {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fffffff5;
+  box-shadow: 0 2px 8px #0f172a18;
+  z-index: 1;
+}
+.gridCards .buy.compact .item-heart[aria-pressed="true"] {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+.gridCards .buy.compact .preview-link {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.item-grade {
+  display: inline-block;
+  background: #eef5ff;
+  color: #174693;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.gridCards article > .item-edit {
+  flex: none;
+  align-self: flex-start;
+}
+.item-reference {
+  background: none;
+  padding: 0;
+  display: block;
+  color: #55657a;
+  margin-top: 8px;
+  font-weight: 400;
+}
+.item-price,
+.inventory-links {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.item-price s {
+  font-size: 15px;
+  color: #64748b;
+}
+.split .item-price strong {
+  font-size: 28px;
+}
+.item-edit,
+.inventory-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1d4ed8;
+  font-size: 14px;
+  font-weight: 600;
+}
+.inventory-links {
+  justify-content: space-between;
+}
+.item-notes {
+  white-space: pre-wrap;
+}
+@media (max-width: 560px), (min-width: 981px) and (max-width: 1090px) {
+  .gridCards .buy.compact {
+    flex-wrap: wrap;
+  }
+  .gridCards .buy.compact .preview-link,
+  .gridCards .buy.compact .primary {
+    flex-basis: 100%;
+    font-size: 14px;
+  }
+  .gridCards .buy.compact .item-heart {
+    top: 4px;
+    right: 4px;
+  }
+}
